@@ -1,6 +1,6 @@
 // Build from the project root using a system Qt 6 development installation:
 // c++ -std=c++20 -I. script/ci/iris_desktop_smoke.cpp src/database/SettingsSchema.cpp \
-//     $(pkg-config --cflags --libs Qt6Widgets) -o /tmp/iris-desktop-smoke
+//     $(pkg-config --cflags --libs Qt6Widgets Qt6Test) -o /tmp/iris-desktop-smoke
 // QT_QPA_PLATFORM=offscreen /tmp/iris-desktop-smoke
 // No core, network, local profiles or administrator permissions are needed.
 #include "include/ui/widget/IrisRowCard.hpp"
@@ -8,7 +8,7 @@
 #include "include/ui/app/IrisReleaseCheck.hpp"
 #include "include/database/SettingsSchema.h"
 #include <QApplication>
-#include <QListView>
+#include <QTest>
 #include <QTableView>
 #include <QTreeView>
 #include <QStandardItemModel>
@@ -24,7 +24,7 @@ int main(int argc, char **argv) {
     for(int i=0;i<50;i++) data.appendRow({new QStandardItem("SOCKS5"), new QStandardItem("localhost"), new QStandardItem(QString("Profile %1").arg(i))});
     QTableView table;
     table.setModel(&data);
-    QListView cards;
+    IrisProfileCardView cards(nullptr);
     cards.setModel(&data);
     cards.setModelColumn(2);
     cards.setSelectionModel(table.selectionModel());
@@ -32,7 +32,14 @@ int main(int argc, char **argv) {
     cards.setSelectionBehavior(QAbstractItemView::SelectRows);
     cards.setUniformItemSizes(true);
     cards.setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    cards.setItemDelegate(new IrisRowCard(&cards, [](const QModelIndex& i) { return IrisRowCard::Data{i.data().toString(), i.siblingAtColumn(0).data().toString(), "28 ms", false}; }));
+    bool busy = false;
+    QList<int> retested;
+    int doubleClicks = 0;
+    cards.setCardDelegate(new IrisRowCard(&cards, [&busy](const QModelIndex& i) {
+        return IrisRowCard::Data{i.data().toString(), i.siblingAtColumn(0).data().toString(),
+                                "28 ms", false, i.row() != 2 && !busy, i.row() == 1 && busy};
+    }), [&retested, &busy](const QModelIndex &i) { retested << i.row(); busy = true; });
+    QObject::connect(&cards, &QListView::doubleClicked, &cards, [&doubleClicks] { ++doubleClicks; });
     cards.resize(470, 375);
     cards.show();
     app.processEvents();
@@ -43,6 +50,30 @@ int main(int argc, char **argv) {
     assert(cards.indexAt(cardRect.center()) == index);
     table.selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
     assert(table.selectionModel()->selectedRows(0).value(0) == data.index(1, 0));
+
+    auto click = [&](const QPoint &p) { QTest::mouseClick(cards.viewport(), Qt::LeftButton, Qt::NoModifier, p); };
+    const auto badgeCenter = [](const QRect &row) { return QPoint(row.right() - 25, row.center().y()); };
+    const QPoint target = badgeCenter(cardRect);
+    const auto selected = data.index(0, 2);
+    table.selectionModel()->setCurrentIndex(selected, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    QTest::mousePress(cards.viewport(), Qt::LeftButton, Qt::NoModifier, target);
+    QTest::mouseRelease(cards.viewport(), Qt::LeftButton, Qt::NoModifier, cardRect.center());
+    assert(retested.isEmpty() && table.selectionModel()->currentIndex() == selected);
+    click(target);
+    assert(retested == QList<int>{1} && table.selectionModel()->currentIndex() == selected);
+    click(target);
+    QTest::mouseDClick(cards.viewport(), Qt::LeftButton, Qt::NoModifier, target);
+    QTest::mouseRelease(cards.viewport(), Qt::LeftButton, Qt::NoModifier, target);
+    assert(retested.size() == 1 && doubleClicks == 0);
+    busy = false;
+    click(badgeCenter(cards.visualRect(data.index(2, 2))));
+    assert(retested.size() == 1);
+    click(cardRect.center());
+    assert(table.selectionModel()->currentIndex() == index);
+    QTest::mouseDClick(cards.viewport(), Qt::LeftButton, Qt::NoModifier, cardRect.center());
+    QTest::mouseRelease(cards.viewport(), Qt::LeftButton, Qt::NoModifier, cardRect.center());
+    assert(retested.size() == 1 && doubleClicks == 1);
+
 
     QStandardItemModel model(0, 2);
     auto *process = new QStandardItem("Browser");

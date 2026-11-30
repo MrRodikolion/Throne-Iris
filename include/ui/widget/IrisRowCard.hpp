@@ -1,6 +1,12 @@
 #pragma once
 
+#include <QCoreApplication>
+#include <QHelpEvent>
+#include <QListView>
+#include <QMouseEvent>
 #include <QPainter>
+#include <QPersistentModelIndex>
+#include <QToolTip>
 #include <QStyledItemDelegate>
 #include <functional>
 #include <utility>
@@ -8,12 +14,27 @@
 // One canvas per visible row: the view's existing model still owns identity, selection and actions.
 class IrisRowCard final : public QStyledItemDelegate {
 public:
-    struct Data { QString title, detail, badge; bool active = false; };
+    struct Data { QString title, detail, badge; bool active = false; bool badgeAction = false; bool badgeBusy = false; };
     using Read = std::function<Data(const QModelIndex &)>;
     IrisRowCard(QObject *parent, Read read) : QStyledItemDelegate(parent), read_(std::move(read)) {}
 
     QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &) const override {
         return {150, qMax(52, option.fontMetrics.height() * 2 + 18)};
+    }
+
+    bool badgeAt(const QStyleOptionViewItem &option, const QModelIndex &index, const QPoint &point, bool includeBusy = false) const {
+        if (!index.isValid()) return false;
+        const auto data = read_(index);
+        return (data.badgeAction || (includeBusy && data.badgeBusy)) && badgeRect(option, data.badge).contains(point);
+    }
+
+    bool helpEvent(QHelpEvent *event, QAbstractItemView *view, const QStyleOptionViewItem &option,
+                   const QModelIndex &index) override {
+        if (event && view && badgeAt(option, index, event->pos())) {
+            QToolTip::showText(event->globalPos(), QCoreApplication::translate("MainWindow", "Test latency"), view->viewport());
+            return true;
+        }
+        return QStyledItemDelegate::helpEvent(event, view, option, index);
     }
 
     void paint(QPainter *p, const QStyleOptionViewItem &o, const QModelIndex &index) const override {
@@ -34,8 +55,8 @@ public:
         strong.setBold(true);
         p->setFont(strong);
         p->setPen(foreground);
-        const int badgeWidth = data.badge.isEmpty() ? 0 :
-            qMin(box.width() / 3, p->fontMetrics().horizontalAdvance(data.badge) + 20);
+        const auto badge = badgeRect(o, data.badge);
+        const int badgeWidth = badge.width();
         const int left = box.left() + 11;
         const int width = qMax(0, box.width() - 22 - badgeWidth);
         const int half = box.height() / 2;
@@ -49,21 +70,100 @@ public:
             p->drawText(QRect(left, box.top() + half, width, half - 2), Qt::AlignVCenter,
                         p->fontMetrics().elidedText(data.detail, Qt::ElideRight, width));
         }
-        if (badgeWidth >= 24) {
-            const int height = qMin(box.height() - 4, p->fontMetrics().height() + 8);
-            const QRect badge(box.right() - 9 - badgeWidth, box.center().y() - height / 2, badgeWidth, height);
+        if (!badge.isEmpty()) {
             auto tint = selected ? foreground : o.palette.highlight().color();
             tint.setAlpha(selected ? 45 : 28);
-            p->setPen(Qt::NoPen);
+            p->setPen(data.badgeAction ? QPen(selected ? foreground : o.palette.highlight().color()) : QPen(Qt::NoPen));
             p->setBrush(tint);
-            p->drawRoundedRect(badge, height / 2.0, height / 2.0);
+            p->drawRoundedRect(badge, badge.height() / 2.0, badge.height() / 2.0);
             p->setPen(foreground);
             p->drawText(badge, Qt::AlignCenter,
-                        p->fontMetrics().elidedText(data.badge, Qt::ElideRight, badgeWidth - 12));
+                        p->fontMetrics().elidedText(data.badgeBusy ? QStringLiteral("…") : data.badge, Qt::ElideRight, badgeWidth - 12));
         }
         p->restore();
     }
 
 private:
+    static QRect badgeRect(const QStyleOptionViewItem &option, const QString &text) {
+        if (text.isEmpty()) return {};
+        const auto box = option.rect.adjusted(4, 3, -4, -3);
+        auto strong = option.font;
+        strong.setBold(true);
+        const int width = qMin(box.width() / 3, QFontMetrics(strong).horizontalAdvance(text) + 20);
+        const int height = qMin(box.height() - 4, option.fontMetrics.height() + 8);
+        if (width < 24 || height <= 0) return {};
+        return {box.right() - 9 - width, box.center().y() - height / 2, width, height};
+    }
+
     Read read_;
+};
+
+// Keep the badge click separate from the row's normal selection and connect gestures.
+class IrisProfileCardView final : public QListView {
+public:
+    explicit IrisProfileCardView(QWidget *parent) : QListView(parent) {
+        viewport()->setMouseTracking(true);
+    }
+
+    void setCardDelegate(IrisRowCard *delegate, std::function<void(const QModelIndex &)> onBadge) {
+        cardDelegate_ = delegate;
+        onBadge_ = std::move(onBadge);
+        setItemDelegate(delegate);
+    }
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override {
+        if (event->button() == Qt::LeftButton) {
+            badgeGesture_ = badgeIndexAt(event->position().toPoint(), true);
+            if (badgeGesture_.isValid()) {
+                badgeDown_ = true;
+                event->accept();
+                return;
+            }
+        }
+        QListView::mousePressEvent(event);
+    }
+
+    void mouseReleaseEvent(QMouseEvent *event) override {
+        if (event->button() == Qt::LeftButton && std::exchange(badgeDown_, false)) {
+            const auto released = badgeIndexAt(event->position().toPoint());
+            const bool activate = released.isValid() && released == badgeGesture_;
+            badgeGesture_ = QPersistentModelIndex();
+            event->accept();
+            if (activate && onBadge_) onBadge_(released);
+            return;
+        }
+        QListView::mouseReleaseEvent(event);
+    }
+
+    void mouseDoubleClickEvent(QMouseEvent *event) override {
+        if (event->button() == Qt::LeftButton && badgeIndexAt(event->position().toPoint(), true).isValid()) {
+            badgeDown_ = true;
+            badgeGesture_ = QPersistentModelIndex();
+            event->accept();
+            return;
+        }
+        QListView::mouseDoubleClickEvent(event);
+    }
+
+    void mouseMoveEvent(QMouseEvent *event) override {
+        viewport()->setCursor(badgeIndexAt(event->position().toPoint()).isValid() ? Qt::PointingHandCursor : Qt::ArrowCursor);
+        if (badgeDown_) { event->accept(); return; }
+        QListView::mouseMoveEvent(event);
+    }
+
+private:
+    QModelIndex badgeIndexAt(const QPoint &point, bool includeBusy = false) const {
+        const auto index = indexAt(point);
+        if (!cardDelegate_ || !index.isValid()) return {};
+        QStyleOptionViewItem option;
+        initViewItemOption(&option);
+        option.rect = visualRect(index);
+        return cardDelegate_->badgeAt(option, index, point, includeBusy) ? index : QModelIndex();
+    }
+
+    IrisRowCard *cardDelegate_ = nullptr;
+    std::function<void(const QModelIndex &)> onBadge_;
+    QPersistentModelIndex badgeGesture_;
+    bool badgeDown_ = false;
 };

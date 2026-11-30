@@ -904,7 +904,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     profilesFilterModel = new ProfilesFilterProxyModel(this);
     profilesFilterModel->setSourceModel(profilesTableModel);
     ui->profilesTableView->setModel(profilesFilterModel);
-    auto *profileCards = new QListView(profileTable);
+    auto *profileCards = new IrisProfileCardView(profileTable);
+    const auto retestingProfile = std::make_shared<int>(-1);
     profileCards->setObjectName("irisProfileCards");
     profileCards->setAccessibleName(tr("Profile cards"));
     profileCards->setFrameShape(QFrame::NoFrame);
@@ -927,19 +928,38 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     connect(profilesFilterModel, &QAbstractItemModel::modelReset, noProfiles, updateEmptyProfiles);
     connect(profilesFilterModel, &QAbstractItemModel::rowsInserted, noProfiles, updateEmptyProfiles);
     connect(profilesFilterModel, &QAbstractItemModel::rowsRemoved, noProfiles, updateEmptyProfiles);
-    profileCards->setItemDelegate(new IrisRowCard(profileCards, [this](const QModelIndex &index) {
+    profileCards->setCardDelegate(new IrisRowCard(profileCards, [this, retestingProfile](const QModelIndex &index) {
         const auto name = index.siblingAtColumn(ProfilesTableModel::ColName).data().toString();
         const auto type = index.siblingAtColumn(ProfilesTableModel::ColType).data().toString();
         const auto address = index.siblingAtColumn(ProfilesTableModel::ColAddress).data().toString();
         const auto latency = index.siblingAtColumn(ProfilesTableModel::ColLatency).data().toString();
         const auto running = runningSnapshot();
-        const bool active = running && running->id == index.data(ProfilesTableModel::ProfileIdRole).toInt();
+        const int id = index.data(ProfilesTableModel::ProfileIdRole).toInt();
+        const bool active = running && running->id == id;
+        const auto profile = Configs::dataManager->profilesRepo->GetProfile(id);
+        const bool testable = profile && profile->outbound && profile->type != QStringLiteral("autoselector");
+        const bool busy = *retestingProfile == id;
         const auto title = name.isEmpty() ? address : name;
-        const auto detail = type.isEmpty() ? address : address.isEmpty() ? type : type + QStringLiteral(" · ") + address;
+        auto detail = type.isEmpty() ? address : address.isEmpty() ? type : type + QStringLiteral(" · ") + address;
+        if (active && testable) detail.prepend(tr("Connected") + (detail.isEmpty() ? QString() : QStringLiteral(" · ")));
         const auto pinned = index.data(ProfilesTableModel::PinnedRole).toBool();
+        const auto badge = testable ? (latency.isEmpty() ? tr("Test") : latency) : active ? tr("Connected") : latency;
         return IrisRowCard::Data{pinned ? QStringLiteral("★ ") + title : title,
-            detail, active ? tr("Connected") : latency, active};
-    }));
+            detail, badge, active, testable && !busy, busy};
+    }), [this, profileCards, retestingProfile](const QModelIndex &index) {
+        if (*retestingProfile >= 0) return;
+        const int id = index.data(ProfilesTableModel::ProfileIdRole).toInt();
+        const QPointer<IrisProfileCardView> cards(profileCards);
+        *retestingProfile = id;
+        profileCards->viewport()->update();
+        // A nonempty result hook prevents the group auto-clean rule from deleting a profile on a manual retest.
+        tests()->runUrlTests({id}, [cards, retestingProfile] {
+            runOnUiThread([cards, retestingProfile] {
+                *retestingProfile = -1;
+                if (cards) cards->viewport()->update();
+            });
+        }, true, [](const std::shared_ptr<Configs::Profile> &) {});
+    });
     ui->irisProfileTableLayout->addWidget(profileCards, 1);
     const auto syncCards = [this, profileCards, updateEmptyProfiles] {
         profileCards->setVisible(ui->tabWidget->isHidden() && profilesFilterModel->rowCount() != 0);
