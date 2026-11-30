@@ -1,3 +1,8 @@
+#### 1.4.5-iris.5
+
+* Server routes: select applications from an inline catalog searchable by name or executable, while keeping the manual executable picker and editable paths.
+* An optional compiler-cache download no longer blocks Windows installer builds.
+
 #### 1.4.5-iris.4
 
 * Rework Iris desktop navigation into five always-visible icon tiles with labels and a highlighted active page.

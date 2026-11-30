@@ -1,6 +1,6 @@
 # Server routes · Desktop
 
-Open **Server routes → Add rule**, enter a name, select the fixed server, and enter one executable, hostname or IP/network per line. You can also choose an executable from disk. A domain includes its subdomains; plain IP addresses are accepted alongside IPv4/IPv6 CIDRs. Select **OK** to save and reconnect an active session.
+Open **Server routes → Add rule**, enter a name, select the fixed server, and enter one executable, hostname or IP/network per line. The editor shows a searchable list of desktop applications linked to local executables. Check the apps to include; searching does not clear checked entries. Choose an executable manually or use the running and recent apps picker when the app is not listed. A domain includes its subdomains; plain IP addresses are accepted alongside IPv4/IPv6 CIDRs. Select **OK** to save and reconnect an active session.
 
 A match in **any** of the three lists is enough. The first matching Iris rule wins. Throne's existing explicit routing and safety rules (including endpoint gates and a block-all policy) still take precedence; Iris pins beat the optional rudef preset. Unmatched connections follow the existing configuration.
 

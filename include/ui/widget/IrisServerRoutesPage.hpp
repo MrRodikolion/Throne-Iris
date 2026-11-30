@@ -5,6 +5,7 @@
 #include "include/engine/services/SettingsService.h"
 #include "include/configs/ProcessRules.h"
 #include "include/ui/widget/IrisRowCard.hpp"
+#include "include/ui/widget/IrisAppPicker.hpp"
 #include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -66,11 +67,11 @@ class IrisServerRoutesPage final : public QWidget {
         QComboBox target; for(const auto &[id,label]:Configs::dataManager->profilesRepo->GetAllProfileIDNameMapped())
             target.addItem(label+QStringLiteral("  (#%1)").arg(id),id);
         target.setCurrentIndex(target.findData(e.profile));layout.addRow(tr("Server"),&target);
-        QPlainTextEdit apps,domains,ips;
+        IrisAppPicker apps(e.apps, &d);
+        layout.addRow(tr("Applications"), &apps);
+        QPlainTextEdit domains,ips;
         auto field=[&](QPlainTextEdit &w,const QString& label,const QStringList&values,const QString&example){
             w.setMaximumHeight(72);w.setPlainText(values.join('\n'));w.setPlaceholderText(example);layout.addRow(label,&w);};
-        field(apps,tr("Applications"),e.apps,"Telegram.exe"); QPushButton browse(tr("Choose executable…")); layout.addRow({},&browse);
-        connect(&browse,&QPushButton::clicked,&d,[&]{auto p=QFileDialog::getOpenFileName(&d,tr("Choose executable"));if(!p.isEmpty())apps.appendPlainText(QDir::toNativeSeparators(p));});
         field(domains,tr("Domains + subdomains"),e.domains,"example.org");field(ips,tr("IP / CIDR"),e.networks,"203.0.113.42\n2001:db8::/48");
         layout.addRow(new QLabel(tr("One entry per line. A match in any list uses this server."),&d));
         QLabel error;error.setWordWrap(true);layout.addRow(&error);
@@ -78,7 +79,7 @@ class IrisServerRoutesPage final : public QWidget {
         connect(&buttons,&QDialogButtonBox::rejected,&d,&QDialog::reject);
         connect(&buttons,&QDialogButtonBox::accepted,&d,[&]{
             auto lines=[](const QPlainTextEdit&w){QStringList out; for(auto s:w.toPlainText().split('\n'))if(!s.trimmed().isEmpty())out<<s.trimmed();return out;};
-            e={name.text().trimmed(),target.currentIndex()<0?-1:target.currentData().toInt(),lines(apps),lines(domains),lines(ips)};
+            e={name.text().trimmed(),target.currentIndex()<0?-1:target.currentData().toInt(),apps.values(),lines(domains),lines(ips)};
             auto invalid=IrisServerRoutes::validate(e);if(!invalid.isEmpty()){error.setText(invalid);return;}
             for(auto &app:e.apps){const bool path=app.contains('/')||app.contains('\\');const auto spelling=Configs::ProcessRules::KnownSpelling(path?"process_path":"process_name",app);if(!spelling.isEmpty())app=spelling;}
             const auto p=Configs::dataManager->profilesRepo->GetProfile(e.profile);
@@ -86,6 +87,7 @@ class IrisServerRoutesPage final : public QWidget {
                 error.setText(tr("Choose an existing fixed profile supported as a routing outbound."));return;}
             d.accept();
         });
+        d.resize(640, d.sizeHint().height());
         if(d.exec()!=QDialog::Accepted)return;
         auto next=entries;if(row<0){row=next.size();next<<e;}else next[row]=e;
         persist(next,row);

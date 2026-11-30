@@ -184,7 +184,6 @@ jobs:
       DEST: ${{ github.workspace }}/deployment/${{ matrix.dest_suffix }}
       DEST_SUFFIX: ${{ matrix.dest_suffix }}
       ARCH: ${{ matrix.target }}
-      LAUNCHER_ARGS: ${{ matrix.launcher != '' && format('-DCMAKE_C_COMPILER_LAUNCHER={0} -DCMAKE_CXX_COMPILER_LAUNCHER={0}', matrix.launcher) || '' }}
     steps:
       - name: Checking out sources
         uses: actions/checkout@v7.0.1
@@ -215,6 +214,8 @@ jobs:
           }
           Add-Content -LiteralPath $env:GITHUB_ENV -Value $changed
       - name: Setup compiler cache
+        id: compiler-cache
+        continue-on-error: true
         if: matrix.launcher != ''
         uses: hendrikmuhs/ccache-action@v1.2.24
         with:
@@ -246,6 +247,8 @@ jobs:
       - name: Windows - Generate MakeFile and Build
         shell: bash
         if: contains( matrix.platform, 'windows' )
+        env:
+          LAUNCHER_ARGS: ${{ steps.compiler-cache.outcome == 'success' && format('-DCMAKE_C_COMPILER_LAUNCHER={0} -DCMAKE_CXX_COMPILER_LAUNCHER={0}', matrix.launcher) || '' }}
         run: |
           7z x qt.7z
           7z x openssl.7z

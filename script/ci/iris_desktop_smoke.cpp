@@ -4,6 +4,7 @@
 // QT_QPA_PLATFORM=offscreen /tmp/iris-desktop-smoke
 // No core, network, local profiles or administrator permissions are needed.
 #include "include/ui/widget/IrisNavigation.hpp"
+#include "include/ui/widget/IrisAppCatalog.hpp"
 #include "include/ui/widget/IrisRowCard.hpp"
 #include "include/ui/widget/IrisUrlTestPanel.hpp"
 #include "include/ui/app/IrisReleaseCheck.hpp"
@@ -21,6 +22,13 @@
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
+    const IrisAppCatalog::App telegram{QStringLiteral("Telegram Desktop"), QStringLiteral("/apps/Telegram.exe")};
+    assert(IrisAppCatalog::matches(telegram, QStringLiteral("  TELEGRAM desktop ")));
+    assert(IrisAppCatalog::matches(telegram, QStringLiteral("telegram.exe")));
+    assert(!IrisAppCatalog::matches(telegram, QStringLiteral("telegram browser")));
+    assert(IrisAppCatalog::pathKey(QStringLiteral(" /apps/../apps/Telegram.exe ")) ==
+           IrisAppCatalog::pathKey(telegram.executable));
+
     IrisNavigation navigation(nullptr);
     for (const auto &label : {QString("Home"), QString("Subscriptions"), QString("Settings"),
                               QString("Iris"), QString("Server routes")})

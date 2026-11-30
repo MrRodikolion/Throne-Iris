@@ -455,6 +455,8 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
                 "QFrame[irisMonitorTile=\"true\"] [irisCompactHeader=\"true\"] QToolButton, QFrame[irisMonitorTile=\"true\"] QToolButton[irisCompactHeader=\"true\"] { padding: 1px 3px; }"
                 "QFrame[irisMonitorTile=\"true\"] QToolButton:hover, QFrame[irisMonitorTile=\"true\"] QToolButton:checked { border-color: %1; background: palette(button); }"
                 "QTreeView#connections { border: 0; background: palette(base); }"
+                "QListWidget#irisInstalledApps { border: 1px solid %1; border-radius: 10px; background: %5; outline: 0; }"
+                "QListWidget#irisInstalledApps::item { padding: 4px 6px; }"
                 "QLabel#irisSectionHint, QLabel#irisLatencyHint { color: palette(placeholder-text); }"
                 "QLabel#irisSectionTitle, QLabel#irisSourcesTitle, QLabel#irisProfilesTitle { font-weight: 700; }"
                 "QToolButton[irisNav=\"true\"] { text-align: left; padding: 5px 12px; border: 1px solid transparent; border-bottom-color: %1; border-radius: 10px; background: transparent; }"
