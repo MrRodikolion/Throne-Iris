@@ -3,6 +3,7 @@
 //     $(pkg-config --cflags --libs Qt6Widgets Qt6Test) -o /tmp/iris-desktop-smoke
 // QT_QPA_PLATFORM=offscreen /tmp/iris-desktop-smoke
 // No core, network, local profiles or administrator permissions are needed.
+#include "include/ui/widget/IrisNavigation.hpp"
 #include "include/ui/widget/IrisRowCard.hpp"
 #include "include/ui/widget/IrisUrlTestPanel.hpp"
 #include "include/ui/app/IrisReleaseCheck.hpp"
@@ -20,6 +21,28 @@
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
+    IrisNavigation navigation(nullptr);
+    for (const auto &label : {QString("Home"), QString("Subscriptions"), QString("Settings"),
+                              QString("Iris"), QString("Server routes")})
+        navigation.addPage(label);
+    assert(navigation.group()->checkedId() == 0);
+    navigation.show();
+    for (int width : {365, 470, 610}) {
+        navigation.resize(width, 68);
+        app.processEvents();
+        QRect last;
+        for (int i = 0; i < 5; ++i) {
+            auto *button = navigation.group()->button(i);
+            assert(button && button->isVisible() && navigation.rect().contains(button->geometry()));
+            assert(!last.intersects(button->geometry()));
+            last = button->geometry();
+            QTest::mouseClick(button, Qt::LeftButton);
+            assert(navigation.group()->checkedId() == i);
+        }
+        navigation.setCurrentIndex(0);
+        assert(navigation.group()->checkedId() == 0);
+    }
+
     QStandardItemModel data(0, 3);
     for(int i=0;i<50;i++) data.appendRow({new QStandardItem("SOCKS5"), new QStandardItem("localhost"), new QStandardItem(QString("Profile %1").arg(i))});
     QTableView table;

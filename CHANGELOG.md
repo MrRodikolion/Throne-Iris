@@ -1,3 +1,8 @@
+#### 1.4.5-iris.4
+
+* Rework Iris desktop navigation into five always-visible icon tiles with labels and a highlighted active page.
+* Keep all destinations reachable at the minimum desktop window width, without scroll arrows.
+
 #### 1.4.5-iris.3
 
 * Click a profile's latency badge to retest just that server without reconnecting.

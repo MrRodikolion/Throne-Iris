@@ -1,5 +1,6 @@
 #include "include/ui/mainwindow.h"
 #include "include/ui/widget/IrisServerRoutesPage.hpp"
+#include "include/ui/widget/IrisNavigation.hpp"
 
 #include "include/ui/mainWindow/MainWindowInternal.h"
 #include "include/engine/EngineHost.h"
@@ -495,22 +496,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     pages->addWidget(settingsPage);
     pages->addWidget(irisPage);
     pages->addWidget(new IrisServerRoutesPage([this]{connection()->applyPendingRestart();}, pages));
-    auto *navigation = new QTabBar(ui->centralwidget);
-    navigation->setObjectName("irisNavigation");
+    auto *navigation = new IrisNavigation(ui->centralwidget);
     navigation->setAccessibleName(tr("Main navigation"));
-    navigation->setDrawBase(false);
-    navigation->setExpanding(true);
-    navigation->setUsesScrollButtons(true);
-    navigation->setElideMode(Qt::ElideNone);
-    navigation->setMinimumHeight(40);
-    navigation->setFixedHeight(40);
-    navigation->addTab(tr("Home"));
-    navigation->addTab(tr("Subscriptions"));
-    navigation->addTab(tr("Settings"));
-    navigation->addTab(tr("Iris"));
-    navigation->addTab(tr("Server routes"));
-    navigation->setMinimumWidth(0);
-    navigation->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+    for (const auto &label : {tr("Home"), tr("Subscriptions"), tr("Settings"), tr("Iris"), tr("Server routes")})
+        navigation->addPage(label);
     auto *chooseSource = new QToolButton(this);
     chooseSource->setObjectName("irisTableAction");
     chooseSource->setText(tr("Subscriptions"));
@@ -521,7 +510,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     showSource->setText(tr("Show profiles"));
     profileActions->addWidget(showSource);
     connect(showSource, &QToolButton::clicked, this, [navigation] { navigation->setCurrentIndex(0); });
-    connect(navigation, &QTabBar::currentChanged, pages, [pages](int index) {
+    connect(navigation->group(), &QButtonGroup::idToggled, pages, [pages](int index, bool selected) {
+        if (!selected || pages->currentIndex() == index) return;
         if (auto *oldPage = pages->currentWidget(); oldPage && oldPage->graphicsEffect()) oldPage->setGraphicsEffect(nullptr);
         pages->setCurrentIndex(index);
         auto *page = pages->currentWidget();
@@ -547,7 +537,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         }
     });
     ui->verticalLayout_3->insertWidget(0, pages, 1);
-    ui->verticalLayout_3->addWidget(navigation, 0, Qt::AlignHCenter);
+    auto *navigationRow = new QHBoxLayout;
+    navigationRow->setContentsMargins(0, 0, 0, 0);
+    navigationRow->addStretch(1);
+    navigationRow->addWidget(navigation, 20);
+    navigationRow->addStretch(1);
+    ui->verticalLayout_3->addLayout(navigationRow);
     ui->verticalLayout_3->setStretch(0, 1);
     ui->verticalLayout_3->setStretch(1, 0);
 
