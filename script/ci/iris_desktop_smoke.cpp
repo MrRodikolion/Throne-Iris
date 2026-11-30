@@ -4,6 +4,7 @@
 // QT_QPA_PLATFORM=offscreen /tmp/iris-desktop-smoke
 // No core, network, local profiles or administrator permissions are needed.
 #include "include/ui/widget/IrisRowCard.hpp"
+#include "include/ui/widget/IrisUrlTestPanel.hpp"
 #include "include/database/SettingsSchema.h"
 #include <QApplication>
 #include <QListView>
@@ -71,5 +72,32 @@ int main(int argc, char **argv) {
         schema::Parse(changed, *key, QStringLiteral("false"));
         assert(schema::Serialize(changed, *key) == "false" && schema::Diff(defaults, changed).contains(name));
     }
+    const auto result = IrisUrlTest::summarize({7, 3, 4, 6, 8, 9}, {{3, 52}, {4, 31}, {6, -1}, {8, -2}, {9, 31}}, -2);
+    assert(result.working == 3 && result.failed == 1 && result.connectOnly == 1 && result.pending == 1);
+    assert(result.bestId == 4 && result.bestMs == 31 && result.bins[0] == 2 && result.bins[1] == 1 && result.bins.back() == 1);
+    IrisUrlTest::Panel panel(-2);
+    panel.setContext(1, true);
+    const auto first = panel.begin(1, {2, 3});
+    panel.accept(first, 2, "First", 40);
+    panel.accept(first, 3, "Faster", 20);
+    panel.accept(first, 3, "Duplicate", 200);
+    assert(panel.running() && !panel.best->isEnabled());
+    panel.finish(first);
+    assert(panel.bestId() == 3 && panel.best->isEnabled());
+    panel.setContext(4, true);
+    assert(!panel.best->isEnabled());
+    const auto next = panel.begin(4, {3});
+    panel.accept(first, 3, "Stale", 2);
+    assert(panel.bestId() == -1 && panel.running());
+    panel.accept(next, 3, "New", -2);
+    panel.finish(next);
+    assert(panel.bestId() == -1 && !panel.best->isEnabled());
+    panel.show();
+    app.processEvents();
+    auto *collapse = panel.findChild<QToolButton *>("irisUrlCollapse");
+    auto openHeight = panel.minimumSizeHint().height();
+    collapse->click();
+    assert(panel.minimumSizeHint().height() < openHeight);
+    std::puts("Iris URL test summary, stale/duplicate protection, group safety and collapse passed");
     std::puts("Iris cards, shared selection, expandable rows and settings round-trip passed");
 }

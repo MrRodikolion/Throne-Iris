@@ -49,6 +49,7 @@
 #include <QTabBar>
 #include <QListView>
 #include "include/ui/widget/IrisRowCard.hpp"
+#include "include/ui/widget/IrisUrlTestPanel.hpp"
 
 #include "include/configs/generate.h"
 #include "include/database/GroupsRepo.h"
@@ -635,15 +636,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         autoTunSession->starting = 0;
         connection()->setTun(checked);
     };
-    connect(ui->toolButton_startstop, &QAbstractButton::clicked, this, [this, autoTunSession]() {
-        const auto state = connection()->connectionState();
-        if (state == ConnectionState::Stopping) return;
-        if (runningSnapshot() || state == ConnectionState::Connecting) {
-            profile_stop(false, false, true);
-            return;
-        }
+    const auto connectIrisProfile = [this, autoTunSession](int id) {
         auto &settings = *Configs::dataManager->settingsRepo;
-        const int id = get_profile_to_start();
         if (!settings.iris_auto_tun || settings.spmode_vpn || id < 0 || select_mode) {
             profile_start(id);
             return;
@@ -653,6 +647,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         autoTunSession->owned = true;
         autoTunSession->starting = connection()->nextStartSerial();
         connection()->start(StartRequest{id, true, autoTunSession->starting});
+    };
+    connect(ui->toolButton_startstop, &QAbstractButton::clicked, this, [this, connectIrisProfile] {
+        const auto state = connection()->connectionState();
+        if (state == ConnectionState::Stopping) return;
+        if (runningSnapshot() || state == ConnectionState::Connecting) profile_stop(false, false, true);
+        else connectIrisProfile(get_profile_to_start());
     });
     ui->toolButton_startstop->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(ui->toolButton_startstop, &QWidget::customContextMenuRequested, this, [this] { show_startstop_menu(); });
@@ -824,6 +824,70 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     runtimeScroll->setWidgetResizable(true);
     runtimeScroll->setWidget(runtimeStatsWidget);
     ui->runtime_tab->layout()->addWidget(runtimeScroll);
+
+    auto *urlToolbar = new QHBoxLayout;
+    urlToolbar->setSpacing(5);
+    auto *urlTestButton = new QToolButton(profileTable);
+    auto *sortPingButton = new QToolButton(profileTable);
+    for (auto *button : {urlTestButton, sortPingButton}) {
+        button->setObjectName("irisTableAction");
+        urlToolbar->addWidget(button);
+    }
+    urlTestButton->setText(IrisUrlTest::tr("Test latency"));
+    urlTestButton->setToolTip(IrisUrlTest::tr("Run the URL test for the current group"));
+    sortPingButton->setText(IrisUrlTest::tr("Sort by latency"));
+    urlToolbar->addStretch();
+    ui->irisProfileTableLayout->insertLayout(1, urlToolbar);
+    auto *urlPanel = new IrisUrlTest::Panel(Configs::kLatencyConnectOnly, profileTable);
+    ui->irisProfileTableLayout->insertWidget(2, urlPanel);
+    const auto syncUrlContext = [this, urlPanel] {
+        const auto state = connection()->connectionState();
+        urlPanel->setContext(Configs::dataManager->settingsRepo->current_group,
+            !select_mode && state != ConnectionState::Stopping && state != ConnectionState::Connecting);
+    };
+    connect(ui->tabWidget, &QTabWidget::currentChanged, urlPanel, [syncUrlContext] { syncUrlContext(); });
+    connect(engineEvents, &Engine::EngineEvents::groupsChanged, urlPanel, syncUrlContext);
+    connect(connection(), &Engine::ConnectionManager::connectionStateChanged, urlPanel, [syncUrlContext] { syncUrlContext(); });
+    connect(sortPingButton, &QToolButton::clicked, this, [this] {
+        sortCurrentGroup(GroupSortAction{GroupSortMethod::ByLatency, false});
+    });
+    connect(urlPanel->best, &QToolButton::clicked, this, [this, urlPanel, connectIrisProfile] {
+        const auto state = connection()->connectionState();
+        if (urlPanel->running() || select_mode || state == ConnectionState::Stopping || state == ConnectionState::Connecting) return;
+        const auto id = urlPanel->bestId();
+        const auto group = Configs::dataManager->groupsRepo->CurrentGroup();
+        const auto candidate = id < 0 ? nullptr : Configs::dataManager->profilesRepo->GetProfile(id);
+        if (!group || group->id != urlPanel->groupId() || !candidate || candidate->gid != group->id || candidate->latency <= 0) return;
+        const auto running = runningSnapshot();
+        if (!running || running->id != id) connectIrisProfile(id);
+    });
+    connect(urlPanel->stop, &QToolButton::clicked, this, [this, urlPanel] {
+        if (!urlPanel->running()) return;
+        urlPanel->stopping();
+        runOnNewThread([runner = tests()] { runner->stop(); });
+    });
+    connect(urlTestButton, &QToolButton::clicked, this, [this, urlPanel, syncUrlContext] {
+        const auto group = Configs::dataManager->groupsRepo->CurrentGroup();
+        if (!group || urlPanel->running()) return;
+        const auto selectors = Configs::dataManager->profilesRepo->GetProfileIdsByType("autoselector");
+        const QSet<int> skip(selectors.begin(), selectors.end());
+        QList<int> ids;
+        for (int id : group->DisplayedProfiles()) if (!skip.contains(id)) ids << id;
+        if (ids.isEmpty()) {
+            MessageBoxWarning(IrisUrlTest::tr("URL test"), IrisUrlTest::tr("No testable profiles in this group"));
+            return;
+        }
+        syncUrlContext();
+        const auto serial = urlPanel->begin(group->id, ids);
+        // The result hook uses fresh samples only and prevents auto-deleting failed profiles.
+        const QPointer<IrisUrlTest::Panel> panel(urlPanel);
+        const bool started = tests()->runUrlTests(ids,
+            [panel, serial] { runOnUiThread([panel, serial] { if (panel) panel->finish(serial); }); }, true,
+            [panel, serial](const std::shared_ptr<Configs::Profile> &profile) {
+                if (panel && profile && profile->outbound) panel->accept(serial, profile->id, profile->outbound->name, profile->latency);
+            });
+        if (!started) urlPanel->refused(serial);
+    });
 
     profilesTableModel = new ProfilesTableModel(this);
     // A profile fed by an IP list shows the list's first entry, which any list change can move.

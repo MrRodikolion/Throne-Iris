@@ -456,9 +456,12 @@ void MainWindow::setupConnectionFilter()
         tile->setProperty("irisMonitorTile", true);
         tile->setMinimumHeight(165);
         auto *content = new QVBoxLayout(tile);
-        content->setContentsMargins(7, 5, 7, 7);
-        content->setSpacing(4);
+        content->setContentsMargins(7, 2, 7, 6);
+        content->setSpacing(2);
         auto *header = new QHBoxLayout;
+        header->setContentsMargins(0, 0, 0, 0);
+        header->setSpacing(3);
+        controls->setProperty("irisCompactHeader", true);
         auto *label = new QLabel(title, tile);
         label->setObjectName("irisSectionTitle");
         header->addWidget(label);

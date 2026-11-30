@@ -17446,4 +17446,91 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Нет ответа HTTPS через активный локальный прокси.</translation>
     </message>
 </context>
+<context>
+    <name>IrisUrlTest</name>
+    <message>
+        <source>Stop</source>
+        <translation>Стоп</translation>
+    </message>
+    <message>
+        <source>Stopping…</source>
+        <translation>Останавливаю…</translation>
+    </message>
+    <message>
+        <source>Stopped</source>
+        <translation>Остановлен</translation>
+    </message>
+    <message>
+        <source>Collapse test details</source>
+        <translation>Свернуть статистику</translation>
+    </message>
+    <message>
+        <source>Expand test details</source>
+        <translation>Развернуть статистику</translation>
+    </message>
+    <message>
+        <source>Latency distribution</source>
+        <translation>Распределение задержек</translation>
+    </message>
+    <message>
+        <source>Connect to best</source>
+        <translation>К лучшему серверу</translation>
+    </message>
+    <message>
+        <source>URL test</source>
+        <translation>Тест задержки</translation>
+    </message>
+    <message>
+        <source>URL test complete</source>
+        <translation>Тест завершён</translation>
+    </message>
+    <message>
+        <source xml:space="preserve"> · ~%1 s left</source>
+        <translation xml:space="preserve"> · осталось ~%1 с</translation>
+    </message>
+    <message>
+        <source>%1 working  ·  %2 failed  ·  %3 %4</source>
+        <translation>Работают: %1  ·  Ошибки: %2  ·  %4: %3</translation>
+    </message>
+    <message>
+        <source>pending</source>
+        <translation>Ожидание</translation>
+    </message>
+    <message>
+        <source>not tested</source>
+        <translation>Не проверены</translation>
+    </message>
+    <message>
+        <source xml:space="preserve">  ·  %1 tunnel only</source>
+        <translation xml:space="preserve">  ·  Только туннель: %1</translation>
+    </message>
+    <message>
+        <source>Best: %1 · %2 ms</source>
+        <translation>Лучший: %1 · %2 мс</translation>
+    </message>
+    <message>
+        <source>No successful measurement yet</source>
+        <translation>Успешных замеров пока нет</translation>
+    </message>
+    <message>
+        <source>Successful URL tests by latency (ms); × shows failures</source>
+        <translation>Задержка успешных тестов в мс; × показывает ошибки</translation>
+    </message>
+    <message>
+        <source>Test latency</source>
+        <translation>Тест задержки</translation>
+    </message>
+    <message>
+        <source>Run the URL test for the current group</source>
+        <translation>Проверить задержку серверов текущей группы</translation>
+    </message>
+    <message>
+        <source>Sort by latency</source>
+        <translation>По пингу</translation>
+    </message>
+    <message>
+        <source>No testable profiles in this group</source>
+        <translation>В этой группе нет профилей для теста</translation>
+    </message>
+</context>
 </TS>
