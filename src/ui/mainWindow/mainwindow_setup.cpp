@@ -419,9 +419,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     ui->horizontalLayout_2 = nullptr;
 
     auto *sourcesPage = new QWidget(pages);
-    auto *sourcesLayout = new QVBoxLayout(sourcesPage);
+    auto *sourcesLayout = new QHBoxLayout(sourcesPage);
     sourcesLayout->setContentsMargins(10, 8, 10, 0);
-    sourcesLayout->addWidget(profileSidebar, 1);
+    profileSidebar->setMaximumWidth(840);
+    sourcesLayout->addStretch(1);
+    sourcesLayout->addWidget(profileSidebar, 9);
+    sourcesLayout->addStretch(1);
     ui->irisSourcesTitle->setText(tr("Subscriptions and groups"));
     ui->irisSourcesTitle->setObjectName("irisDashboardTitle");
 
@@ -438,6 +441,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     irisOptions->addWidget(irisTitle);
     const auto addIrisOption = [this, irisOptions, irisCard, engineEvents](const QString &title, bool Configs::SettingsValues::*field) {
         auto *box = new QCheckBox(title, irisCard);
+        box->setProperty("irisOption", true);
         const auto sync = [box, field] {
             const QSignalBlocker block(box);
             box->setChecked((*Configs::dataManager->settingsRepo).*field);
@@ -455,6 +459,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         return box;
     };
     auto *routingOption = new QCheckBox(QStringLiteral("rudef"), irisCard);
+    routingOption->setProperty("irisOption", true);
     routingOption->setToolTip(ruDef->toolTip());
     const auto syncRouting = [routingOption] {
         const QSignalBlocker block(routingOption);
@@ -495,6 +500,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     navigation->addTab(tr("Subscriptions"));
     navigation->addTab(tr("Settings"));
     navigation->addTab(tr("Iris"));
+    navigation->setFixedWidth(600);
     auto *chooseSource = new QToolButton(this);
     chooseSource->setObjectName("irisTableAction");
     chooseSource->setText(tr("Subscriptions"));
