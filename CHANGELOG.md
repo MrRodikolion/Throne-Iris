@@ -1,3 +1,11 @@
+#### 1.4.5-iris.2
+
+* Desktop: profile and connection cards, a dedicated subscriptions page and more compact tile headings.
+* Iris settings: auto-TUN for the main Connect button and independent visibility toggles for traffic and connections.
+* URL tests: collapsible progress, result distribution, latency sorting and a shortcut to the fastest successful profile.
+* Update checks now use the Iris fork. Betas and prereleases are included by default and can be disabled in Iris settings.
+* Windows: close Iris and run the included universal Setup over your existing Iris install. Profiles are stored separately.
+
 #### 1.4.5
 
 * Add Find WARP endpoint **1**
