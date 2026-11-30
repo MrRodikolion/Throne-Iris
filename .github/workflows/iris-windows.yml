@@ -1,0 +1,337 @@
+name: Iris Windows Setup
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Iris prerelease version, e.g. 1.4.5-iris.2
+        required: true
+        type: string
+      publish:
+        description: Publish the installer as a GitHub prerelease
+        required: false
+        default: false
+        type: boolean
+      target_sha:
+        description: Optional release commit, allowed to differ only in docs and workflow files
+        required: false
+        type: string
+env:
+  GO_VERSION: "1.27.4"
+  PROTOC_VERSION: "36.2"
+  QT_BUILD_REV: "1"
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Check release version and source
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+-iris\.[0-9]+$ ]]
+          cmake -DROOT="$GITHUB_WORKSPACE" -P cmake/EngineBoundary.cmake
+          bash script/release_notes.sh "$TAG" > /dev/null
+  build-go:
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        include:
+          - cross_os: windows
+            cross_arch: amd64
+            runner: ubuntu-22.04
+          - cross_os: windows
+            cross_arch: arm64
+            runner: ubuntu-22.04
+          - cross_os: windowslegacy
+            cross_arch: amd64
+            runner: ubuntu-22.04
+          - cross_os: windowslegacy
+            cross_arch: 386
+            runner: ubuntu-22.04
+      fail-fast: false
+    runs-on: ${{ matrix.runner }}
+    env:
+      DEST: ${{ github.workspace }}/deployment/${{ matrix.cross_os }}-${{ matrix.cross_arch }}
+    steps:
+      - name: Checking out sources
+        uses: actions/checkout@v7.0.1
+      - name: Cache Common Download
+        id: cache-common
+        uses: actions/cache@v6.1.0
+        with:
+          path: artifacts.tgz
+          key: CommonCache-${{ matrix.cross_os }}-${{ matrix.cross_arch }}-${{ hashFiles('script/build_go.sh', 'core/**') }}-${{ env.GO_VERSION }}-${{ env.CRONET_GO_REF }}
+      - name: Install Golang
+        if: steps.cache-common.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v7.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: |
+            core/go.sum
+      - name: Install Golang For Legacy OS
+        if: steps.cache-common.outputs.cache-hit != 'true' && contains( matrix.cross_os, 'legacy' )
+        run: |
+          # MetaCubeX/go restores Win7 / macOS 10.15 support; stay on 1.26 since Go 1.27 drops macOS < 13
+          mkdir -p golang.org
+          curl -fL "https://github.com/MetaCubeX/go/releases/download/build/go1.26.$(go env GOHOSTOS)-$(go env GOHOSTARCH).tar.gz" | tar -xz -C golang.org
+      - name: Install Protoc
+        if: steps.cache-common.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Linux-X64) platform=linux-x86_64 ;;
+            Linux-ARM64) platform=linux-aarch_64 ;;
+            macOS-*) platform=osx-universal_binary ;;
+          esac
+          curl -fLso "$RUNNER_TEMP/protoc.zip" "https://github.com/protocolbuffers/protobuf/releases/download/v$PROTOC_VERSION/protoc-$PROTOC_VERSION-$platform.zip"
+          unzip -q "$RUNNER_TEMP/protoc.zip" -d "$RUNNER_TEMP/protoc"
+          echo "$RUNNER_TEMP/protoc/bin" >> "$GITHUB_PATH"
+      - name: Installing protoc-gen-go
+        if: steps.cache-common.outputs.cache-hit != 'true'
+        run: |
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+          go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
+      - name: Build golang parts
+        if: steps.cache-common.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          GOOS=${{ matrix.cross_os }} GOARCH=${{ matrix.cross_arch }} ./script/build_go.sh
+      - name: Tar files
+        if: steps.cache-common.outputs.cache-hit != 'true'
+        run: tar czf artifacts.tgz ./deployment
+      - name: Uploading Artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Throne-${{ github.sha }}-Common-${{ matrix.cross_os }}-${{ matrix.cross_arch }}
+          path: artifacts.tgz
+          compression-level: 0
+  dashboard:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checking out the web dashboard
+        uses: actions/checkout@v7.0.1
+        with:
+          repository: SagerNet/sing-box-dashboard
+          ref: gh-pages
+          path: dashboard
+      - name: Cutting the emoji font down to flags
+        run: |
+          shopt -s nullglob
+          fonts=(dashboard/assets/noto-color-emoji-*.woff2)
+          [ ${#fonts[@]} -gt 0 ] || echo "::warning::The web dashboard no longer bundles noto-color-emoji; nothing was cut down"
+          # Regional indicators, the flag emoji, and the parts of the tag and ZWJ flag sequences.
+          # lxml is what lets pyftsubset cut the font's SVG table.
+          for font in "${fonts[@]}"; do
+            if pipx run --spec 'fonttools[woff,lxml]==4.68.0' pyftsubset "$font" --output-file="$font.flags" --flavor=woff2 \
+                --layout-features='*' --unicodes='U+1F1E6-1F1FF,U+1F3F3,U+1F3F4,U+1F3C1,U+1F6A9,U+1F38C,U+E0020-E007F,U+200D,U+FE0F,U+2620,U+26A7,U+1F308'; then
+              mv "$font.flags" "$font"
+            else
+              rm -f "$font.flags"
+              echo "::warning::Cutting $font down to flags failed; the full font ships"
+            fi
+          done
+          # cmake globs res/dashboard at configure time and silently ships nothing if it is empty.
+          test -f dashboard/index.html
+      - name: Uploading Artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Dashboard-${{ github.sha }}
+          path: dashboard
+          if-no-files-found: error
+  build-cpp:
+    permissions:
+      contents: read
+    needs:
+      - lint
+      - build-go
+      - dashboard
+    strategy:
+      matrix:
+        include:
+          - platform: windows-latest
+            qt_version: "6.12.1"
+            target: x64
+            dest_suffix: windows-amd64
+            common: windows-amd64
+            launcher: sccache
+          - platform: windows-11-arm
+            qt_version: "6.12.1"
+            target: arm64
+            dest_suffix: windows-arm64
+            common: windows-arm64
+            launcher: sccache
+          - platform: windows-latest
+            qt_version: "6.2.13"
+            target: x64
+            dest_suffix: windowslegacy-amd64
+            common: windowslegacy-amd64
+            launcher: sccache
+          - platform: windows-2022
+            qt_version: "6.2.13"
+            target: x86
+            dest_suffix: windowslegacy-386
+            common: windowslegacy-386
+            launcher: sccache
+      fail-fast: false
+    runs-on: ${{ matrix.platform }}
+    env:
+      INPUT_VERSION: ${{ github.event.inputs.tag }}
+      DEST: ${{ github.workspace }}/deployment/${{ matrix.dest_suffix }}
+      DEST_SUFFIX: ${{ matrix.dest_suffix }}
+      ARCH: ${{ matrix.target }}
+      LAUNCHER_ARGS: ${{ matrix.launcher != '' && format('-DCMAKE_C_COMPILER_LAUNCHER={0} -DCMAKE_CXX_COMPILER_LAUNCHER={0}', matrix.launcher) || '' }}
+    steps:
+      - name: Checking out sources
+        uses: actions/checkout@v7.0.1
+      - &download-dashboard
+        name: Downloading the web dashboard
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: Dashboard-${{ github.sha }}
+          path: res/dashboard
+      # What ilammy/msvc-dev-cmd did: export the environment vcvarsall.bat sets up to the later steps.
+      - name: Install MSVC compiler
+        if: contains( matrix.platform, 'windows' )
+        shell: pwsh
+        env:
+          MSVC_ARCH: ${{ matrix.target }}
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -prerelease -property installationPath
+          if (-not $vs) { throw 'Visual Studio not found' }
+          # A wrapper script keeps the quoted path away from PowerShell's cmd.exe argument quoting.
+          $bat = Join-Path $env:RUNNER_TEMP 'vcvars.cmd'
+          Set-Content -LiteralPath $bat -Encoding ascii -Value "@call `"$vs\VC\Auxiliary\Build\vcvarsall.bat`" $env:MSVC_ARCH >nul && set"
+          $vars = & $bat
+          # vcvarsall exits 0 even when it rejects the architecture.
+          if (-not ($vars -ceq "VSCMD_ARG_TGT_ARCH=$env:MSVC_ARCH")) { throw "vcvarsall.bat $env:MSVC_ARCH did not set up the $env:MSVC_ARCH tools" }
+          $changed = foreach ($line in $vars) {
+            $name, $value = $line -split '=', 2
+            if ($null -ne $value -and $value -cne [Environment]::GetEnvironmentVariable($name)) { "$name=$value" }
+          }
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value $changed
+      - name: Setup compiler cache
+        if: matrix.launcher != ''
+        uses: hendrikmuhs/ccache-action@v1.2.24
+        with:
+          key: ${{ matrix.dest_suffix }}-${{ matrix.qt_version }}
+          variant: ${{ matrix.launcher }}
+          max-size: 500M
+      - &download-common
+        name: Download Artifacts
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: Throne-${{ github.sha }}-Common-${{ matrix.common }}
+          path: download-artifact
+      # ========================================================================================================= Qt Install
+      - name: Windows - Cache Qt and OpenSSL
+        id: cache-winqt
+        if: contains( matrix.platform, 'windows' )
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            qt.7z
+            openssl.7z
+          key: WinQt-${{ matrix.qt_version }}-${{ matrix.target }}-${{ env.QT_BUILD_REV }}
+      - name: Windows - Download Qt and OpenSSL
+        shell: bash
+        if: contains( matrix.platform, 'windows' ) && steps.cache-winqt.outputs.cache-hit != 'true'
+        run: |
+          curl -L -o qt.7z https://github.com/throneproj/buildqt/releases/download/Qt_${{ matrix.qt_version }}/Qt_${{ matrix.qt_version }}_${{ matrix.target }}.7z
+          curl -L -o openssl.7z https://github.com/throneproj/env_windows_legacy/releases/download/latest/openssl_${{ matrix.target }}.7z
+      - name: Windows - Generate MakeFile and Build
+        shell: bash
+        if: contains( matrix.platform, 'windows' )
+        run: |
+          7z x qt.7z
+          7z x openssl.7z
+          export CMAKE_PREFIX_PATH=$PWD/Qt/lib/cmake
+          export OPENSSL_ROOT_DIR=$PWD/openssl
+          mkdir build
+          cd build
+          curl -fLso srslist.h "https://raw.githubusercontent.com/throneproj/routeprofiles/rule-set/srslist.h"
+          cmake -GNinja -DCMAKE_BUILD_TYPE=RelWithDebInfo $LAUNCHER_ARGS ..
+          ninja
+          cd ..
+          ./script/deploy_windows.sh
+      # ========================================================================================================= Deployments
+      - &tar-deployment
+        name: Tar files
+        shell: bash
+        run: tar czf artifacts.tgz ./deployment
+      - &upload-deployment
+        name: Uploading Artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Throne-${{ github.sha }}-${{ matrix.dest_suffix }}
+          path: artifacts.tgz
+          compression-level: 0
+  windows-setup:
+    name: Package Windows Setup
+    runs-on: windows-latest
+    needs: [build-cpp]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: Throne-${{ github.sha }}-windows*
+          path: download-artifact
+      - name: Build and hash the universal installer
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          bash ./script/pack_release.sh windows "$TAG"
+          cd deployment
+          file="Throne-$TAG-windows-universal-installer.exe"
+          test -s "$file"
+          [[ "$(head -c 2 "$file")" == MZ ]]
+          sha256sum "$file" > "$file.sha256"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Iris-Windows-Setup-${{ inputs.tag }}
+          path: |
+            deployment/Throne-*-windows-universal-installer.exe
+            deployment/Throne-*-windows-universal-installer.exe.sha256
+          if-no-files-found: error
+          compression-level: 0
+  publish:
+    name: Publish Windows prerelease
+    if: inputs.publish
+    needs: [windows-setup]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: Iris-Windows-Setup-${{ inputs.tag }}
+          path: release
+      - name: Verify and publish without replacing an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          REQUESTED_SHA: ${{ inputs.target_sha }}
+        run: |
+          set -euo pipefail
+          target="${REQUESTED_SHA:-$GITHUB_SHA}"
+          [[ "$target" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$target" "$GITHUB_SHA"
+          git diff --exit-code "$target" "$GITHUB_SHA" -- . ':!README.md' ':!docs/screenshots' ':!.github/workflows/iris-windows.yml'
+          if git show-ref --verify --quiet "refs/tags/$TAG"; then
+            echo "::error::The release tag already exists; refusing to replace it."
+            exit 1
+          fi
+          bash script/release_notes.sh "$TAG" > "$RUNNER_TEMP/iris-release.md"
+          (cd release && sha256sum -c ./*.exe.sha256)
+          gh release create "$TAG" release/*.exe release/*.sha256 --target "$target" --prerelease --title "$TAG" --notes-file "$RUNNER_TEMP/iris-release.md"
