@@ -1,0 +1,75 @@
+// Build from the project root using a system Qt 6 development installation:
+// c++ -std=c++20 -I. script/ci/iris_desktop_smoke.cpp src/database/SettingsSchema.cpp \
+//     $(pkg-config --cflags --libs Qt6Widgets) -o /tmp/iris-desktop-smoke
+// QT_QPA_PLATFORM=offscreen /tmp/iris-desktop-smoke
+// No core, network, local profiles or administrator permissions are needed.
+#include "include/ui/widget/IrisRowCard.hpp"
+#include "include/database/SettingsSchema.h"
+#include <QApplication>
+#include <QListView>
+#include <QTableView>
+#include <QTreeView>
+#include <QStandardItemModel>
+#include <QAbstractItemView>
+#include <QItemSelectionModel>
+#include <QHeaderView>
+#include <cassert>
+#include <cstdio>
+
+int main(int argc, char **argv) {
+    QApplication app(argc, argv);
+    QStandardItemModel data(0, 3);
+    for(int i=0;i<50;i++) data.appendRow({new QStandardItem("SOCKS5"), new QStandardItem("localhost"), new QStandardItem(QString("Profile %1").arg(i))});
+    QTableView table;
+    table.setModel(&data);
+    QListView cards;
+    cards.setModel(&data);
+    cards.setModelColumn(2);
+    cards.setSelectionModel(table.selectionModel());
+    cards.setSelectionMode(QAbstractItemView::ExtendedSelection);
+    cards.setSelectionBehavior(QAbstractItemView::SelectRows);
+    cards.setUniformItemSizes(true);
+    cards.setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    cards.setItemDelegate(new IrisRowCard(&cards, [](const QModelIndex& i) { return IrisRowCard::Data{i.data().toString(), i.siblingAtColumn(0).data().toString(), "28 ms", false}; }));
+    cards.resize(470, 375);
+    cards.show();
+    app.processEvents();
+    auto index = data.index(1, 2);
+    const auto cardRect = cards.visualRect(index);
+    assert(cardRect.width() >= 400);
+    assert(cardRect.height() >= 52);
+    assert(cards.indexAt(cardRect.center()) == index);
+    table.selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    assert(table.selectionModel()->selectedRows(0).value(0) == data.index(1, 0));
+
+    QStandardItemModel model(0, 2);
+    auto *process = new QStandardItem("Browser");
+    process->appendRow({new QStandardItem("localhost"), new QStandardItem("TCP")});
+    model.appendRow({process,new QStandardItem("100 B")});
+    QTreeView tree;
+    tree.setModel(&model);
+    tree.setHeaderHidden(true);
+    tree.setItemDelegate(new IrisRowCard(&tree, [](const QModelIndex& i) { return IrisRowCard::Data{i.data().toString(), {}, "100 B", false}; }));
+    tree.resize(470,320);
+    tree.setFirstColumnSpanned(0, {}, true);
+    tree.setFirstColumnSpanned(0, model.index(0,0), true);
+    tree.expandAll();
+    tree.show();
+    app.processEvents();
+    assert(tree.visualRect(model.index(0,0)).width() >= 400);
+    assert(tree.visualRect(model.index(0,0, model.index(0,0))).width() >= 380);
+    tree.setFirstColumnSpanned(0, {}, false);
+    assert(!tree.isFirstColumnSpanned(0, {}));
+    namespace schema = Configs::SettingsSchema;
+    Configs::SettingsValues defaults;
+    Configs::SettingsValues changed;
+    for (const auto name : {QStringLiteral("iris_auto_tun"), QStringLiteral("iris_show_connections"),
+                            QStringLiteral("iris_show_traffic")}) {
+        const auto *key = schema::Find(name);
+        assert(key && key->scope == schema::Scope::Host && key->effects == schema::NoEffect);
+        assert(schema::Serialize(defaults, *key) == "true");
+        schema::Parse(changed, *key, QStringLiteral("false"));
+        assert(schema::Serialize(changed, *key) == "false" && schema::Diff(defaults, changed).contains(name));
+    }
+    std::puts("Iris cards, shared selection, expandable rows and settings round-trip passed");
+}
