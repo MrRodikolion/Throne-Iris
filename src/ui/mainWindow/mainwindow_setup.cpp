@@ -47,6 +47,8 @@
 #include <QScrollArea>
 #include <QResizeEvent>
 #include <QTabBar>
+#include <QListView>
+#include "include/ui/widget/IrisRowCard.hpp"
 
 #include "include/configs/generate.h"
 #include "include/database/GroupsRepo.h"
@@ -249,7 +251,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     auto *leftLayout = new QVBoxLayout(leftPane);
     leftLayout->setContentsMargins(0, 0, 0, 0);
     leftLayout->setSpacing(7);
-    auto *profileSidebar = new QFrame(leftPane);
+    auto *profileSidebar = new QFrame(pages);
     profileSidebar->setObjectName("irisProfileSidebar");
     auto *profileTable = new QFrame(ui->irisProfilesPane);
     profileTable->setObjectName("irisProfileBody");
@@ -264,8 +266,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     profileSidebar->setLayout(ui->irisSourcesLayout);
     profileTable->setLayout(ui->irisProfileTableLayout);
     ui->irisSourceList->setMaximumWidth(QWIDGETSIZE_MAX);
-    ui->irisSourceList->setMinimumHeight(52);
-    ui->irisSourceList->setMaximumHeight(70);
+    ui->irisSourceList->setMinimumHeight(0);
+    ui->irisSourceList->setMaximumHeight(QWIDGETSIZE_MAX);
+    ui->irisSourceList->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    ui->irisSourceList->setUniformItemSizes(true);
+    ui->irisSourcesLayout->setStretch(1, 1);
     auto *profileActions = new QHBoxLayout;
     profileActions->setSpacing(5);
     ui->irisSourcesLayout->removeWidget(ui->irisAddSource);
@@ -345,7 +350,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     dashboardLayout->addLayout(entry);
     dashboardLayout->addWidget(new IrisLatencyPanel(dashboard), 0, Qt::AlignCenter);
     leftLayout->addWidget(dashboard);
-    leftLayout->addWidget(profileSidebar);
+
     leftLayout->addWidget(ui->splitter, 1);
     ui->verticalLayout_3->removeItem(ui->horizontalLayout);
     ui->horizontalLayout->setParent(nullptr);
@@ -413,8 +418,70 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     delete oldToolbar;
     ui->horizontalLayout_2 = nullptr;
 
+    auto *sourcesPage = new QWidget(pages);
+    auto *sourcesLayout = new QVBoxLayout(sourcesPage);
+    sourcesLayout->setContentsMargins(10, 8, 10, 0);
+    sourcesLayout->addWidget(profileSidebar, 1);
+    ui->irisSourcesTitle->setText(tr("Subscriptions and groups"));
+    ui->irisSourcesTitle->setObjectName("irisDashboardTitle");
+
+    auto *irisPage = new QWidget(pages);
+    auto *irisLayout = new QVBoxLayout(irisPage);
+    irisLayout->setContentsMargins(10, 8, 10, 0);
+    auto *irisCard = new QFrame(irisPage);
+    irisCard->setObjectName("irisSettingsCard");
+    auto *irisOptions = new QVBoxLayout(irisCard);
+    irisOptions->setContentsMargins(20, 16, 20, 16);
+    irisOptions->setSpacing(12);
+    auto *irisTitle = new QLabel(tr("Iris settings"), irisCard);
+    irisTitle->setObjectName("irisDashboardTitle");
+    irisOptions->addWidget(irisTitle);
+    const auto addIrisOption = [this, irisOptions, irisCard, engineEvents](const QString &title, bool Configs::SettingsValues::*field) {
+        auto *box = new QCheckBox(title, irisCard);
+        const auto sync = [box, field] {
+            const QSignalBlocker block(box);
+            box->setChecked((*Configs::dataManager->settingsRepo).*field);
+        };
+        sync();
+        connect(engineEvents, &Engine::EngineEvents::settingsChanged, box, [sync] { sync(); });
+        connect(box, &QCheckBox::toggled, this, [this, field, sync](bool enabled) {
+            if (const auto error = Engine::SettingsService::Update(
+                [field, enabled](Configs::SettingsValues &values) { values.*field = enabled; })) {
+                MessageBoxWarning(tr("Iris settings"), error->message);
+            }
+            sync();
+        });
+        irisOptions->addWidget(box);
+        return box;
+    };
+    auto *routingOption = new QCheckBox(QStringLiteral("rudef"), irisCard);
+    routingOption->setToolTip(ruDef->toolTip());
+    const auto syncRouting = [routingOption] {
+        const QSignalBlocker block(routingOption);
+        routingOption->setChecked(Configs::dataManager->settingsRepo->iris_rudef_enabled);
+    };
+    syncRouting();
+    connect(engineEvents, &Engine::EngineEvents::settingsChanged, routingOption, [syncRouting] { syncRouting(); });
+    connect(ruDef, &QCheckBox::toggled, routingOption, [syncRouting] { syncRouting(); });
+    connect(connection(), &Engine::ConnectionManager::connectionStateChanged, routingOption, [routingOption](ConnectionState state) {
+        routingOption->setEnabled(state != ConnectionState::Connecting && state != ConnectionState::Stopping);
+    });
+    connect(routingOption, &QCheckBox::toggled, ruDef, [ruDef, syncRouting](bool enabled) {
+        ruDef->setChecked(enabled);
+        syncRouting();
+    });
+    irisOptions->addWidget(routingOption);
+    auto *autoTun = addIrisOption(tr("Manage TUN with the Connect button"), &Configs::SettingsValues::iris_auto_tun);
+    autoTun->setToolTip(tr("Turns TUN on for a connection started with the main button and off when that connection ends. Manual TUN is left alone."));
+    addIrisOption(tr("Show connections on Home"), &Configs::SettingsValues::iris_show_connections);
+    addIrisOption(tr("Show traffic graph on Home"), &Configs::SettingsValues::iris_show_traffic);
+    irisLayout->addWidget(irisCard);
+    irisLayout->addStretch();
+
     pages->addWidget(home);
+    pages->addWidget(sourcesPage);
     pages->addWidget(settingsPage);
+    pages->addWidget(irisPage);
     auto *navigation = new QTabBar(ui->centralwidget);
     navigation->setObjectName("irisNavigation");
     navigation->setAccessibleName(tr("Main navigation"));
@@ -422,9 +489,22 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     navigation->setExpanding(true);
     navigation->setUsesScrollButtons(false);
     navigation->setElideMode(Qt::ElideNone);
-    navigation->setFixedSize(310, 40);
+    navigation->setMinimumHeight(40);
+    navigation->setFixedHeight(40);
     navigation->addTab(tr("Home"));
+    navigation->addTab(tr("Subscriptions"));
     navigation->addTab(tr("Settings"));
+    navigation->addTab(tr("Iris"));
+    auto *chooseSource = new QToolButton(this);
+    chooseSource->setObjectName("irisTableAction");
+    chooseSource->setText(tr("Subscriptions"));
+    connect(chooseSource, &QToolButton::clicked, this, [navigation] { navigation->setCurrentIndex(1); });
+    ui->irisProfileTableHeader->insertWidget(1, chooseSource);
+    auto *showSource = new QToolButton(profileSidebar);
+    showSource->setObjectName("irisTableAction");
+    showSource->setText(tr("Show profiles"));
+    profileActions->addWidget(showSource);
+    connect(showSource, &QToolButton::clicked, this, [navigation] { navigation->setCurrentIndex(0); });
     connect(navigation, &QTabBar::currentChanged, pages, [pages](int index) {
         if (auto *oldPage = pages->currentWidget(); oldPage && oldPage->graphicsEffect()) oldPage->setGraphicsEffect(nullptr);
         pages->setCurrentIndex(index);
@@ -521,11 +601,52 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     ui->menu_start->setShortcuts({QKeySequence(Qt::Key_Return), QKeySequence(Qt::Key_Enter)});
     connect(ui->menu_start, &QAction::triggered, this, [=,this]() { profile_start(); });
     connect(ui->menu_stop, &QAction::triggered, this, [=,this]() { profile_stop(false, false, true); });
-    connect(ui->toolButton_startstop, &QAbstractButton::clicked, this, [=,this]() {
-        // During Connecting the stop waits for the start, which a first start has not made running yet.
-        const bool stops = runningSnapshot() != nullptr || connection()->connectionState() == ConnectionState::Connecting;
-        if (stops) profile_stop(false, false, true);
-        else profile_start();
+    struct AutoTunSession {
+        bool owned = false;
+        quint64 starting = 0;
+    };
+    const auto autoTunSession = std::make_shared<AutoTunSession>();
+    const auto releaseAutoTun = [this, autoTunSession] {
+        if (!autoTunSession->owned || autoTunSession->starting != 0 ||
+            connection()->connectionState() != ConnectionState::Idle) return;
+        autoTunSession->owned = false;
+        connection()->setTun(false, Engine::ModeChange{.save = false, .restart = false});
+    };
+    connect(connection(), &Engine::ConnectionManager::startFinished, this,
+            [this, autoTunSession, releaseAutoTun](quint64 serial, int, Engine::StartOutcome outcome, const QString &) {
+        if (autoTunSession->starting != serial || serial == 0) return;
+        autoTunSession->starting = 0;
+        if (outcome != Engine::StartOutcome::Started) QTimer::singleShot(0, this, releaseAutoTun);
+    });
+    connect(connection(), &Engine::ConnectionManager::connectionStateChanged, this,
+            [this, releaseAutoTun](ConnectionState state) {
+        if (state == ConnectionState::Idle) QTimer::singleShot(0, this, releaseAutoTun);
+    });
+    connect(connection(), &Engine::ConnectionManager::stopFinished, this,
+            [this, releaseAutoTun](int) { QTimer::singleShot(0, this, releaseAutoTun); });
+    const auto manualTun = [this, autoTunSession](bool checked) {
+        autoTunSession->owned = false;
+        autoTunSession->starting = 0;
+        connection()->setTun(checked);
+    };
+    connect(ui->toolButton_startstop, &QAbstractButton::clicked, this, [this, autoTunSession]() {
+        const auto state = connection()->connectionState();
+        if (state == ConnectionState::Stopping) return;
+        if (runningSnapshot() || state == ConnectionState::Connecting) {
+            profile_stop(false, false, true);
+            return;
+        }
+        auto &settings = *Configs::dataManager->settingsRepo;
+        const int id = get_profile_to_start();
+        if (!settings.iris_auto_tun || settings.spmode_vpn || id < 0 || select_mode) {
+            profile_start(id);
+            return;
+        }
+        connection()->setTun(true, Engine::ModeChange{.save = false, .restart = false});
+        if (!settings.spmode_vpn) return; // Do not connect without TUN after a denied elevation or conflict.
+        autoTunSession->owned = true;
+        autoTunSession->starting = connection()->nextStartSerial();
+        connection()->start(StartRequest{id, true, autoTunSession->starting});
     });
     ui->toolButton_startstop->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(ui->toolButton_startstop, &QWidget::customContextMenuRequested, this, [this] { show_startstop_menu(); });
@@ -575,6 +696,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     ui->irisAddSource->setToolButtonStyle(Qt::ToolButtonTextOnly);
     ui->irisAddSource->setDefaultAction(ui->actionAdd_New_Group);
     auto *sources = ui->irisSourceList;
+    sources->setItemDelegate(new IrisRowCard(sources, [](const QModelIndex &index) {
+        return IrisRowCard::Data{index.data().toString(), index.data(Qt::UserRole + 1).toString(), {}, false};
+    }));
     sources->setDragDropMode(QAbstractItemView::InternalMove);
     sources->setDefaultDropAction(Qt::MoveAction);
     sources->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -584,6 +708,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         if (selected.isEmpty()) return;
         const int index = groupId2TabIndex(selected.constFirst()->data(Qt::UserRole).toInt());
         if (index >= 0) ui->tabWidget->setCurrentIndex(index);
+    });
+    connect(sources, &QListWidget::itemActivated, this, [navigation](QListWidgetItem *) {
+        navigation->setCurrentIndex(0);
     });
     connect(sources->model(), &QAbstractItemModel::rowsMoved, this,
             [this](const QModelIndex &, int first, int last, const QModelIndex &, int destination) {
@@ -704,6 +831,84 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     profilesFilterModel = new ProfilesFilterProxyModel(this);
     profilesFilterModel->setSourceModel(profilesTableModel);
     ui->profilesTableView->setModel(profilesFilterModel);
+    auto *profileCards = new QListView(profileTable);
+    profileCards->setObjectName("irisProfileCards");
+    profileCards->setAccessibleName(tr("Profile cards"));
+    profileCards->setFrameShape(QFrame::NoFrame);
+    profileCards->setModel(profilesFilterModel);
+    profileCards->setModelColumn(ProfilesTableModel::ColName);
+    profileCards->setSelectionModel(ui->profilesTableView->selectionModel());
+    profileCards->setSelectionBehavior(QAbstractItemView::SelectRows);
+    profileCards->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    profileCards->setSelectionBehavior(QAbstractItemView::SelectRows);
+    profileCards->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    profileCards->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    profileCards->setUniformItemSizes(true);
+    auto *noProfiles = new QLabel(tr("No profiles in this group"), profileTable);
+    noProfiles->setObjectName("irisSectionHint");
+    noProfiles->setAlignment(Qt::AlignCenter);
+    ui->irisProfileTableLayout->addWidget(noProfiles, 1);
+    const auto updateEmptyProfiles = [this, noProfiles] {
+        noProfiles->setVisible(ui->tabWidget->isHidden() && profilesFilterModel->rowCount() == 0);
+    };
+    connect(profilesFilterModel, &QAbstractItemModel::modelReset, noProfiles, updateEmptyProfiles);
+    connect(profilesFilterModel, &QAbstractItemModel::rowsInserted, noProfiles, updateEmptyProfiles);
+    connect(profilesFilterModel, &QAbstractItemModel::rowsRemoved, noProfiles, updateEmptyProfiles);
+    profileCards->setItemDelegate(new IrisRowCard(profileCards, [this](const QModelIndex &index) {
+        const auto name = index.siblingAtColumn(ProfilesTableModel::ColName).data().toString();
+        const auto type = index.siblingAtColumn(ProfilesTableModel::ColType).data().toString();
+        const auto address = index.siblingAtColumn(ProfilesTableModel::ColAddress).data().toString();
+        const auto latency = index.siblingAtColumn(ProfilesTableModel::ColLatency).data().toString();
+        const auto running = runningSnapshot();
+        const bool active = running && running->id == index.data(ProfilesTableModel::ProfileIdRole).toInt();
+        const auto title = name.isEmpty() ? address : name;
+        const auto detail = type.isEmpty() ? address : address.isEmpty() ? type : type + QStringLiteral(" · ") + address;
+        const auto pinned = index.data(ProfilesTableModel::PinnedRole).toBool();
+        return IrisRowCard::Data{pinned ? QStringLiteral("★ ") + title : title,
+            detail, active ? tr("Connected") : latency, active};
+    }));
+    ui->irisProfileTableLayout->addWidget(profileCards, 1);
+    const auto syncCards = [this, profileCards, updateEmptyProfiles] {
+        profileCards->setVisible(ui->tabWidget->isHidden() && profilesFilterModel->rowCount() != 0);
+        updateEmptyProfiles();
+    };
+    connect(profilesFilterModel, &QAbstractItemModel::modelReset, profileCards, syncCards);
+    connect(profilesFilterModel, &QAbstractItemModel::rowsInserted, profileCards, syncCards);
+    connect(profilesFilterModel, &QAbstractItemModel::rowsRemoved, profileCards, syncCards);
+    auto *profileDisplay = new QToolButton(profileTable);
+    profileDisplay->setObjectName("irisTableAction");
+    profileDisplay->setText(tr("Table"));
+    profileDisplay->setCheckable(true);
+    profileDisplay->setToolTip(tr("Show the detailed profile table"));
+    ui->irisProfileTableHeader->addWidget(profileDisplay);
+    ui->tabWidget->hide();
+    syncCards();
+    connect(profileCards, &QListView::doubleClicked, this, &MainWindow::on_profilesTableView_doubleClicked);
+    profileCards->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(profileCards, &QListView::customContextMenuRequested, this, [this, profileCards](const QPoint &pos) {
+        showProfilesMenuAt(profileCards->indexAt(pos), profileCards->viewport()->mapToGlobal(pos));
+    });
+    connect(profileDisplay, &QToolButton::toggled, this, [this, profileCards, btnFilter, syncCards](bool tableMode) {
+        if (!tableMode) btnFilter->setChecked(false);
+        ui->tabWidget->setVisible(tableMode);
+        syncCards();
+        auto *active = tableMode ? static_cast<QAbstractItemView *>(ui->profilesTableView)
+                                 : static_cast<QAbstractItemView *>(profileCards);
+        const auto index = active->currentIndex().siblingAtColumn(0);
+        if (index.isValid()) active->scrollTo(index);
+        if (tableMode) refresh_proxy_list_column_size();
+    });
+    connect(btnFilter, &QToolButton::toggled, profileDisplay, [profileDisplay](bool filtering) {
+        if (filtering) profileDisplay->setChecked(true);
+    });
+    connect(ui->tabWidget, &QTabWidget::currentChanged, profileCards, [this, profileCards] {
+        QTimer::singleShot(0, profileCards, [this, profileCards] {
+            if (const auto group = Configs::dataManager->groupsRepo->CurrentGroup()) {
+                const auto index = profilesFilterModel->index(group->scroll_last_profile, 0);
+                if (index.isValid()) profileCards->scrollTo(index, QAbstractItemView::PositionAtTop);
+            }
+        });
+    });
     connect(ui->profilesTableView->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this] {
         refresh_startstop_button();
         refresh_action_states();
@@ -1052,14 +1257,14 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         Engine::SettingsService::Update([&address](Configs::SettingsValues &values) { values.inbound_address = address; }, {.interactive = true});
         syncSettingsMirrors();
     });
-    connect(ui->checkBox_VPN, &QCheckBox::clicked, this, [=,this](bool checked) { connection()->setTun(checked); });
+    connect(ui->checkBox_VPN, &QCheckBox::clicked, this, manualTun);
     connect(ui->checkBox_SystemProxy, &QCheckBox::clicked, this, [=,this](bool checked) { connection()->setSystemProxy(checked); });
     connect(ui->menu_spmode, &QMenu::aboutToShow, this, [=,this]() {
         ui->menu_spmode_system_proxy->setChecked(Configs::dataManager->settingsRepo->spmode_system_proxy);
         ui->menu_spmode_vpn->setChecked(Configs::dataManager->settingsRepo->spmode_vpn);
     });
     connect(ui->menu_spmode_system_proxy, &QAction::triggered, this, [=,this](bool checked) { connection()->setSystemProxy(checked); });
-    connect(ui->menu_spmode_vpn, &QAction::triggered, this, [=,this](bool checked) { connection()->setTun(checked); });
+    connect(ui->menu_spmode_vpn, &QAction::triggered, this, manualTun);
     connect(ui->menu_qr, &QAction::triggered, this, [=,this]() { display_qr_link(false); });
 
     connect(ui->menu_server, &QMenu::aboutToShow, this, [=,this](){

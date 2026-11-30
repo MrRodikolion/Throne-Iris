@@ -2,6 +2,7 @@
 
 #include <QAbstractItemView>
 #include <QMenu>
+#include <QListView>
 #include <QMessageBox>
 #include <QSignalBlocker>
 #include <QTextDocument>
@@ -100,7 +101,9 @@ void MainWindow::show_group(int gid) {
     if (Configs::dataManager->settingsRepo->current_group != gid) {
         saveProfileFocusState();
         if (auto lastGroup = Configs::dataManager->groupsRepo->CurrentGroup()) {
-            lastGroup->scroll_last_profile = ui->profilesTableView->firstVisibleRow();
+            const auto *cards = findChild<QListView *>(QStringLiteral("irisProfileCards"));
+            const auto topCard = cards && !cards->isHidden() ? cards->indexAt(QPoint(8, 8)) : QModelIndex{};
+            lastGroup->scroll_last_profile = topCard.isValid() ? topCard.row() : ui->profilesTableView->firstVisibleRow();
             Configs::dataManager->groupsRepo->Save(lastGroup);
         }
         Configs::dataManager->settingsRepo->current_group = gid;
@@ -180,6 +183,8 @@ void MainWindow::refresh_groups() {
             auto *item = new QListWidgetItem(ui->tabWidget->tabText(i), ui->irisSourceList);
             item->setData(Qt::UserRole, ui->tabWidget->tabBar()->tabData(i));
             item->setToolTip(ui->tabWidget->tabToolTip(i));
+            const auto group = Configs::dataManager->groupsRepo->GetGroup(item->data(Qt::UserRole).toInt());
+            if (group) item->setData(Qt::UserRole + 1, group->url.isEmpty() ? tr("Local group") : tr("Subscription"));
         }
         if (index > 0) ui->irisSourceList->setCurrentRow(ui->tabWidget->currentIndex());
     }

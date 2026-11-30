@@ -434,7 +434,7 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
                 "QFrame#irisProfileSidebar, QFrame#irisProfileBody { border: 1px solid %1; border-radius: 18px; background: %5; }"
                 "QSplitter#irisProfilesSplit::handle { background: palette(window); width: 8px; }"
                 "QSplitter#irisProfilesSplit::handle:hover { background: %1; }"
-                "QListWidget#irisSourceList { border: 0; }"
+                "QListWidget#irisSourceList, QListView#irisProfileCards { border: 0; background: %5; }"
                 "QListWidget#irisSourceList::item { padding: 7px; }"
                 "QListWidget#irisSourceList::item:selected { background: palette(highlight); color: palette(highlighted-text); border-left: 2px solid %2; }"
                 "QLabel#irisProfilesTitle { font-weight: bold; }"

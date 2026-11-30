@@ -60,6 +60,9 @@ namespace Configs::SettingsSchema {
                 {"url_test_timeout_ms", &SettingsValues::url_test_timeout_ms, Portable, NoEffect, IntRange{0, 60000}},
                 {"disable_tray", &SettingsValues::disable_tray, Host, UiTray},
                 {"iris_rudef_enabled", &SettingsValues::iris_rudef_enabled, Host, RestartRouting},
+                {"iris_auto_tun", &SettingsValues::iris_auto_tun, Host, NoEffect},
+                {"iris_show_connections", &SettingsValues::iris_show_connections, Host, NoEffect},
+                {"iris_show_traffic", &SettingsValues::iris_show_traffic, Host, NoEffect},
                 // 0 runs the core's own maximum.
                 {"test_concurrent", &SettingsValues::test_concurrent, Portable, NoEffect, IntRange{0, 499}},
                 {"current_group", &SettingsValues::current_group},

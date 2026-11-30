@@ -1,3 +1,4 @@
+#include <QListView>
 #include "include/ui/mainwindow.h"
 
 #include <QApplication>
@@ -617,6 +618,12 @@ QList<int> MainWindow::get_selected_or_group() {
     return profileIDs;
 }
 
+QAbstractItemView *MainWindow::activeProfilesView() const {
+    auto *cards = findChild<QListView *>(QStringLiteral("irisProfileCards"));
+    if (cards && !cards->isHidden()) return cards;
+    return ui->profilesTableView;
+}
+
 void MainWindow::saveProfileFocusState() {
     auto group = Configs::dataManager->groupsRepo->CurrentGroup();
     if (group == nullptr) return;
@@ -624,8 +631,9 @@ void MainWindow::saveProfileFocusState() {
     if (!profilesTableModel) return;
 
     // hasFocus() is false while the header's filter fields hold the caret.
-    m_profilesTableHadFocus = ui->profilesTableView->hasFocus();
-    m_profilesScrollValue = ui->profilesTableView->verticalScrollBar()->value();
+    const auto *view = activeProfilesView();
+    m_profilesTableHadFocus = view->hasFocus();
+    m_profilesScrollValue = view->verticalScrollBar()->value();
 
     QModelIndexList indices = ui->profilesTableView->selectionModel()->selectedRows(0);
     group->selectedProfilesIdIdxPairs.clear();
@@ -639,7 +647,7 @@ void MainWindow::restoreProfileFocusState(RefreshAnchor anchor) {
     auto group = Configs::dataManager->groupsRepo->CurrentGroup();
     if (group == nullptr || !profilesTableModel) return;
 
-    auto *view = ui->profilesTableView;
+    auto *view = activeProfilesView();
     // show_group() skips the save and restores scroll itself from scroll_last_profile.
     const bool restoreViewport = !Configs::dataManager->settingsRepo->refreshing_group;
 
@@ -667,7 +675,7 @@ void MainWindow::restoreProfileFocusState(RefreshAnchor anchor) {
 void MainWindow::selectProfileRows(const QList<int> &rows) {
     if (rows.isEmpty() || !profilesFilterModel) return;
 
-    auto *view = ui->profilesTableView;
+    auto *view = activeProfilesView();
     // setCurrentIndex() scrolls the current row into sight unless autoScroll is off.
     const bool autoScroll = view->hasAutoScroll();
     view->setAutoScroll(false);
@@ -690,7 +698,7 @@ void MainWindow::selectProfileRows(const QList<int> &rows) {
 }
 
 void MainWindow::focusProfilesTable(bool selectFirst) {
-    auto *view = ui->profilesTableView;
+    auto *view = activeProfilesView();
     view->setFocus();
     if (!selectFirst || !profilesFilterModel || profilesFilterModel->rowCount() == 0) return;
     selectProfileRows({0});

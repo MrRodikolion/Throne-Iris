@@ -1,4 +1,6 @@
 #include "include/ui/mainwindow.h"
+#include "include/ui/widget/IrisRowCard.hpp"
+#include "include/engine/EngineEvents.h"
 #include "include/api/RPC.h"
 #include "include/configs/outbounds/chain.h"
 #include "include/configs/outbounds/custom.h"
@@ -360,6 +362,34 @@ void MainWindow::setupConnectionFilter()
     connect(btnFilter, &QToolButton::toggled, connectionFilterHeader, &ConnectionsFilterHeader::setFiltersVisible);
     connect(connectionFilterHeader, &ConnectionsFilterHeader::closeRequested, btnFilter, [btnFilter] { btnFilter->setChecked(false); });
 
+    auto *tableMode = new QToolButton(this);
+    tableMode->setText(tr("Table"));
+    tableMode->setCheckable(true);
+    tableMode->setToolTip(tr("Show the detailed connections table"));
+    auto *detailsDelegate = ui->connections->itemDelegate();
+    auto *cardDelegate = new IrisRowCard(ui->connections, [](const QModelIndex &index) {
+        const auto at = [&index](int col) { return index.siblingAtColumn(col).data().toString(); };
+        QStringList details;
+        for (const auto col : {ConnectionsTreeModel::ColProtocol, ConnectionsTreeModel::ColOutbound}) {
+            if (const auto value = at(col); !value.isEmpty()) details.append(value);
+        }
+        return IrisRowCard::Data{at(ConnectionsTreeModel::ColTarget), details.join(QStringLiteral(" · ")),
+                                 at(ConnectionsTreeModel::ColTraffic), false};
+    });
+    const auto applyMode = [this, detailsDelegate, cardDelegate, btnFilter](bool detail) {
+        if (!detail) btnFilter->setChecked(false);
+        ui->connections->setProperty("irisConnectionCards", !detail);
+        ui->connections->setHeaderHidden(!detail);
+        ui->connections->setItemDelegate(detail ? detailsDelegate : cardDelegate);
+        syncConnectionExpansion();
+        ui->connections->doItemsLayout();
+    };
+    connect(tableMode, &QToolButton::toggled, this, applyMode);
+    connect(btnFilter, &QToolButton::toggled, tableMode, [tableMode](bool enabled) {
+        if (enabled) tableMode->setChecked(true);
+    });
+    applyMode(false);
+
     connectionExpandButton = new QToolButton(this);
     connect(connectionExpandButton, &QToolButton::clicked, this, [this] { setConnectionGroupsExpanded(!connectionGroupsExpanded()); });
 
@@ -381,7 +411,7 @@ void MainWindow::setupConnectionFilter()
     graphOptionsButton->setToolTip(tr("Graph options"));
     connect(graphOptionsButton, &QToolButton::clicked, this, &MainWindow::show_traffic_graph_options);
 
-    auto *connectionButtons = buttonGroup({btnFilter, connectionExpandButton, connectionCloseAllButton});
+    auto *connectionButtons = buttonGroup({tableMode, btnFilter, connectionExpandButton, connectionCloseAllButton});
     auto *logButtons = buttonGroup({logJumpLatestButton, logFilterButton});
     ui->stats_widget->setCornerWidget(logButtons, Qt::TopRightCorner);
     auto syncLogButtons = [this, logButtons] {
@@ -445,6 +475,17 @@ void MainWindow::setupConnectionFilter()
     area->tiles->addWidget(connectionsTile, 1);
     ui->verticalLayout->addWidget(strip);
     ui->verticalLayout->addWidget(area, 1);
+    const auto syncTiles = [this, area, heading, chartTile, connectionsTile] {
+        const auto &settings = *Configs::dataManager->settingsRepo;
+        chartTile->setVisible(settings.iris_show_traffic);
+        connectionsTile->setVisible(settings.iris_show_connections);
+        const bool showMonitoring = settings.iris_show_traffic || settings.iris_show_connections;
+        heading->setVisible(showMonitoring);
+        area->setVisible(showMonitoring);
+        QTimer::singleShot(0, this, &MainWindow::syncConnectionViewState);
+    };
+    connect(Engine::EngineEvents::instance(), &Engine::EngineEvents::settingsChanged, area, [syncTiles] { syncTiles(); });
+    syncTiles();
     auto laterSync = [this] { QTimer::singleShot(0, this, &MainWindow::syncConnectionViewState); };
     area->viewportChanged = laterSync;
     connect(area->verticalScrollBar(), &QScrollBar::valueChanged, this, laterSync);
@@ -588,6 +629,13 @@ void MainWindow::syncConnectionExpansion()
         for (int row = 0; row < connectionsFilterModel->rowCount(); row++)
         {
             const QModelIndex group = connectionsFilterModel->index(row, 0);
+            const bool card = ui->connections->property("irisConnectionCards").toBool();
+            if (ui->connections->isFirstColumnSpanned(row, {}) != card)
+                ui->connections->setFirstColumnSpanned(row, {}, card);
+            for (int child = 0; child < connectionsFilterModel->rowCount(group); ++child) {
+                if (ui->connections->isFirstColumnSpanned(child, group) != card)
+                    ui->connections->setFirstColumnSpanned(child, group, card);
+            }
             const QString process = group.data(ConnectionsTreeModel::ProcessNameRole).toString();
             const bool expand = m_processExpanded.value(process, m_processesExpandedByDefault);
             if (ui->connections->isExpanded(group) != expand) ui->connections->setExpanded(group, expand);

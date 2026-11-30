@@ -70,8 +70,11 @@ namespace {
 
 void MainWindow::showProfilesContextMenu(const QPoint &pos) {
     auto *view = ui->profilesTableView;
-    const QPoint globalPos = view->viewport()->mapToGlobal(pos);
-    const QModelIndex index = view->indexAt(pos);
+    showProfilesMenuAt(view->indexAt(pos), view->viewport()->mapToGlobal(pos));
+}
+
+void MainWindow::showProfilesMenuAt(const QModelIndex &index, const QPoint &globalPos) {
+    auto *view = ui->profilesTableView;
     if (!index.isValid()) {
         ui->menu_profiles_space->popup(globalPos);
         return;

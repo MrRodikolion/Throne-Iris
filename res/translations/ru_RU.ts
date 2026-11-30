@@ -10002,6 +10002,74 @@ Error: %2</source>
         <source>Diagnostics</source>
         <translation>Диагностика</translation>
     </message>
+    <message>
+        <source>Subscriptions and groups</source>
+        <translation>Подписки и группы</translation>
+    </message>
+    <message>
+        <source>Subscriptions</source>
+        <translation>Подписки</translation>
+    </message>
+    <message>
+        <source>Iris settings</source>
+        <translation>Настройки Iris</translation>
+    </message>
+    <message>
+        <source>Manage TUN with the Connect button</source>
+        <translation>Авто‑TUN при подключении</translation>
+    </message>
+    <message>
+        <source>Turns TUN on for a connection started with the main button and off when that connection ends. Manual TUN is left alone.</source>
+        <translation>Включает TUN при подключении большой кнопкой и выключает после остановки. Вручную включённый TUN не меняется.</translation>
+    </message>
+    <message>
+        <source>Show connections on Home</source>
+        <translation>Показывать подключения на главной</translation>
+    </message>
+    <message>
+        <source>Show traffic graph on Home</source>
+        <translation>Показывать график трафика на главной</translation>
+    </message>
+    <message>
+        <source>Profile cards</source>
+        <translation>Карточки профилей</translation>
+    </message>
+    <message>
+        <source>Table</source>
+        <translation>Таблица</translation>
+    </message>
+    <message>
+        <source>Show the detailed profile table</source>
+        <translation>Показать подробную таблицу профилей</translation>
+    </message>
+    <message>
+        <source>Show the detailed connections table</source>
+        <translation>Показать подробную таблицу подключений</translation>
+    </message>
+    <message>
+        <source>Show profiles</source>
+        <translation>Показать профили</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Подключено</translation>
+    </message>
+    <message>
+        <source>Local group</source>
+        <translation>Локальная группа</translation>
+    </message>
+    <message>
+        <source>Subscription</source>
+        <translation>Подписка</translation>
+    </message>
+    <message>
+        <source>Iris</source>
+        <translation>Iris</translation>
+    </message>
+    <message>
+        <source>No profiles in this group</source>
+        <translation>В этой группе пока нет профилей</translation>
+    </message>
 </context>
 <context>
     <name>OtpItem</name>

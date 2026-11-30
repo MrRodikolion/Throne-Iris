@@ -35,6 +35,9 @@ namespace Configs {
         int url_test_timeout_ms = 3000;
         bool disable_tray = false;
         bool iris_rudef_enabled = false;
+        bool iris_auto_tun = true;
+        bool iris_show_connections = true;
+        bool iris_show_traffic = true;
         int test_concurrent = 10;
         int current_group = 0;
         QString mux_protocol = "smux";

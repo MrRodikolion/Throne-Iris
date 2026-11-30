@@ -231,6 +231,8 @@ private slots:
 
     void on_menu_update_subscription_triggered();
 
+    QAbstractItemView *activeProfilesView() const;
+    void showProfilesMenuAt(const QModelIndex &index, const QPoint &globalPos);
     void on_profilesTableView_doubleClicked(const QModelIndex &index);
 
     void on_profilesTableView_customContextMenuRequested(const QPoint &pos);
