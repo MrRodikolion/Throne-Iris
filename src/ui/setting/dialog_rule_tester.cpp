@@ -532,6 +532,8 @@ QString DialogRuleTester::originLabel(const Configs::RouteRuleOrigin &origin, co
             return tr("Tunnel gate (Throne)");
         case Kind::BlockFinal:
             return tr("Block the rest (Throne)");
+        case Kind::IrisRuDef:
+            return QStringLiteral("rudef");
     }
     return {};
 }

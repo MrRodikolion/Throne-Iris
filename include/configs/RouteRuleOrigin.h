@@ -20,6 +20,7 @@ namespace Configs
         L3Bridge,
         TunnelGate,
         BlockFinal,
+        IrisRuDef,
     };
 
     // profileRule indexes RouteProfile::Rules, or a raw profile's rules array; name is the rule's name, or the aux tag for EndpointGate.

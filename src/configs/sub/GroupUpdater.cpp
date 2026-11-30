@@ -1,6 +1,7 @@
 #include "include/configs/sub/GroupUpdater.hpp"
 
 #include "include/configs/generate.h"
+#include "include/configs/sub/DeviceLimitNotice.hpp"
 #include "include/configs/sub/ImportReport.hpp"
 #include "include/configs/sub/RouteUpdater.hpp"
 #include "include/configs/sub/SubscriptionFilter.hpp"
@@ -263,6 +264,7 @@ namespace Subscription {
         struct ProbeCount {
             int found = 0;
             int kept = 0;
+            bool deviceLimitNotice = false;
         };
 
         // A dry run, as the real parse inserts as it goes. Its diagnostics only matter when it finds nothing: otherwise the real parse repeats them.
@@ -271,6 +273,10 @@ namespace Subscription {
             ProbeCount count;
             ParseSink probe;
             probe.profile = [&](const std::shared_ptr<Configs::Profile> &ent) {
+                if (IsDeviceLimitNotice(ent->type, ent->outbound->name)) {
+                    count.deviceLimitNotice = true;
+                    return;
+                }
                 ++count.found;
                 if (!filter.active() || admitted(filter, verdicts, *ent, verdicts.isEmpty() ? QByteArray() : contentKeyOf(*ent))) ++count.kept;
             };
@@ -1144,6 +1150,9 @@ namespace Subscription {
         ImportReport probeReport;
         const auto probe = probeDocument(body, probeReport, filter, verdicts);
         if (probe.found == 0) {
+            if (probe.deviceLimitNotice) {
+                probeReport.addFatal(QObject::tr("The subscription provider returned a device-limit notice instead of servers. Check the device list or supported apps with your provider."));
+            }
             if (looksLikeWebPage(body)) {
                 probeReport.addFatal(QObject::tr("The server returned a web page instead of a subscription. If it is a CAPTCHA or a bot check, try another TLS version, HTTP version or User Agent in the group's Advanced settings."));
             }
@@ -1255,9 +1264,14 @@ namespace Subscription {
         int filteredOut = 0;
         QSet<QByteArray> arrived;
         auto parseSink = sinkFor(sink, report);
-        if (filter.active()) {
+        if (filter.active() || probe.deviceLimitNotice) {
             const bool keyed = countryRules || !cleared;
             parseSink.profile = [&](std::shared_ptr<Configs::Profile> ent) {
+                if (IsDeviceLimitNotice(ent->type, ent->outbound->name)) return;
+                if (!filter.active()) {
+                    sink.add(std::move(ent));
+                    return;
+                }
                 auto key = keyed ? contentKeyOf(*ent) : QByteArray();
                 if (countryRules) arrived.insert(key);
                 if (!admitted(filter, verdicts, *ent, key)) {

@@ -41,6 +41,12 @@
 #include "include/ui/stats/RuntimeStatsWidget.h"
 #include "include/ui/widget/LiveChart.h"
 #include "include/ui/widget/StartStopButton.hpp"
+#include "include/ui/widget/IrisLatencyPanel.hpp"
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QScrollArea>
+#include <QResizeEvent>
+#include <QTabBar>
 
 #include "include/configs/generate.h"
 #include "include/database/GroupsRepo.h"
@@ -69,8 +75,12 @@
 #include <QFormLayout>
 #include <QVBoxLayout>
 #include <QScrollArea>
+#include <QResizeEvent>
 #include <QScrollBar>
 #include <QStackedWidget>
+#include <QStyle>
+#include <QGraphicsOpacityEffect>
+#include <QPropertyAnimation>
 #include <QDesktopServices>
 #include <QTimer>
 #include <QMessageBox>
@@ -84,6 +94,21 @@
 #include <include/global/HTTPRequestHelper.hpp>
 #include "include/global/DeviceDetailsHelper.hpp"
 
+namespace {
+class IrisConnectionCard final : public QFrame {
+public:
+    using QFrame::QFrame;
+protected:
+    void resizeEvent(QResizeEvent *event) override {
+        QFrame::resizeEvent(event);
+        auto *row = qobject_cast<QBoxLayout *>(layout());
+        if (!row) return;
+        const auto direction = event->size().width() >= 574 ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom;
+        if (row->direction() != direction) row->setDirection(direction);
+    }
+};
+}
+
 MainWindow *UI_InitMainWindow() {
     auto *window = new MainWindow;
     mainwindow = window;
@@ -92,10 +117,10 @@ MainWindow *UI_InitMainWindow() {
 
 static bool themeUsesDarkLog(const QString &theme) {
     const auto lower = theme.toLower();
-    if (lower.contains("vista") || lower.contains("flatgray") || lower.contains("lightblue") || lower.contains("softpink")) {
+    if (lower == "irislight" || lower.contains("vista") || lower.contains("flatgray") || lower.contains("lightblue") || lower.contains("softpink")) {
         return false;
     }
-    if (lower.contains("qdarkstyle") || lower.contains("blacksoft")) {
+    if (lower == "irisdark" || lower == "irisamoled" || lower.contains("qdarkstyle") || lower.contains("blacksoft")) {
         return true;
     }
     return isDarkMode();
@@ -200,13 +225,235 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
 
     UrlScheme_RegisterIfNeeded();
 
-    bool isNum;
-    Configs::dataManager->settingsRepo->theme.toInt(&isNum);
-    if (isNum) {
-        Configs::dataManager->settingsRepo->theme = "System";
+    auto &theme = Configs::dataManager->settingsRepo->theme;
+    if (theme != "IrisLight" && theme != "IrisDark" && theme != "IrisAmoled") {
+        theme = "IrisLight";
     }
     themeManager()->ApplyTheme(Configs::dataManager->settingsRepo->theme);
     ui->setupUi(this);
+
+    // The same actions outlive their placement, so tray, keyboard and the command palette keep working.
+    auto *pages = new QStackedWidget(ui->centralwidget);
+    pages->setObjectName("irisPages");
+    auto *home = new QWidget(pages);
+    home->setObjectName("irisHomePage");
+    auto *homeLayout = new QVBoxLayout(home);
+    homeLayout->setContentsMargins(0, 0, 0, 0);
+    homeLayout->setSpacing(10);
+    auto *profileSplit = new QSplitter(Qt::Horizontal, home);
+    profileSplit->setObjectName("irisProfilesSplit");
+    profileSplit->setChildrenCollapsible(false);
+    profileSplit->setHandleWidth(8);
+    auto *leftPane = new QWidget(profileSplit);
+    leftPane->setMinimumWidth(362);
+    auto *leftLayout = new QVBoxLayout(leftPane);
+    leftLayout->setContentsMargins(0, 0, 0, 0);
+    leftLayout->setSpacing(7);
+    auto *profileSidebar = new QFrame(leftPane);
+    profileSidebar->setObjectName("irisProfileSidebar");
+    auto *profileTable = new QFrame(ui->irisProfilesPane);
+    profileTable->setObjectName("irisProfileBody");
+    profileTable->setMinimumWidth(340);
+    // Split the views without duplicating the model or moving them to a new navigation page.
+    for (auto *layout : {ui->irisSourcesLayout, ui->irisProfileTableLayout}) {
+        ui->irisProfilesLayout->removeItem(layout);
+        layout->setParent(nullptr);
+        layout->setContentsMargins(9, 7, 9, 7);
+        layout->setSpacing(5);
+    }
+    profileSidebar->setLayout(ui->irisSourcesLayout);
+    profileTable->setLayout(ui->irisProfileTableLayout);
+    ui->irisSourceList->setMaximumWidth(QWIDGETSIZE_MAX);
+    ui->irisSourceList->setMinimumHeight(52);
+    ui->irisSourceList->setMaximumHeight(70);
+    auto *profileActions = new QHBoxLayout;
+    profileActions->setSpacing(5);
+    ui->irisSourcesLayout->removeWidget(ui->irisAddSource);
+    ui->irisSourcesLayout->addLayout(profileActions);
+    profileActions->addWidget(ui->irisAddSource);
+    profileActions->addStretch();
+    ui->irisProfilesLayout->addWidget(profileTable, 1);
+    profileSplit->addWidget(leftPane);
+    profileSplit->addWidget(ui->irisProfilesPane);
+    profileSplit->setStretchFactor(0, 1);
+    profileSplit->setStretchFactor(1, 1);
+    profileSplit->setSizes({540, 540});
+    homeLayout->addWidget(profileSplit, 1);
+
+    auto *settingsPage = new QWidget(pages);
+    settingsPage->setObjectName("irisSettingsPage");
+    auto *settingsOuter = new QHBoxLayout(settingsPage);
+    settingsOuter->setContentsMargins(10, 8, 10, 0);
+    auto *settingsContent = new QWidget(settingsPage);
+    settingsContent->setMaximumWidth(960);
+    settingsOuter->addStretch(1);
+    settingsOuter->addWidget(settingsContent, 7);
+    settingsOuter->addStretch(1);
+    auto *settingsLayout = new QVBoxLayout(settingsContent);
+    settingsLayout->setContentsMargins(0, 0, 0, 0);
+    settingsLayout->setSpacing(10);
+
+    auto *dashboard = new IrisConnectionCard(leftPane);
+    dashboard->setObjectName("irisDashboard");
+    dashboard->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    auto *dashboardLayout = new QBoxLayout(QBoxLayout::TopToBottom, dashboard);
+    dashboardLayout->setContentsMargins(12, 9, 12, 9);
+    dashboardLayout->setSpacing(10);
+    auto *entry = new QVBoxLayout;
+    entry->setSpacing(3);
+    auto *eyebrow = new QLabel(tr("IRIS CONTROL"), dashboard);
+    eyebrow->setObjectName("irisEyebrow");
+    eyebrow->setAlignment(Qt::AlignHCenter);
+    auto *title = new QLabel(tr("Connection"), dashboard);
+    title->setObjectName("irisDashboardTitle");
+    title->setAlignment(Qt::AlignHCenter);
+    entry->addWidget(eyebrow);
+    entry->addWidget(title);
+    entry->addSpacing(5);
+    ui->toolButton_startstop->setParent(dashboard);
+    ui->toolButton_startstop->setFixedSize(ui->toolButton_startstop->sizeHint());
+    auto *connectRow = new QHBoxLayout;
+    connectRow->setSpacing(8);
+    auto *ruDef = new QCheckBox(QStringLiteral("rudef"), dashboard);
+    ruDef->setObjectName(QStringLiteral("irisRuDefSwitch"));
+    ruDef->setToolTip(tr("Selected services use a direct connection without the VPN. Existing rules keep priority. Not available for full custom configurations."));
+    const auto syncRuDef = [ruDef] {
+        const QSignalBlocker blocker(ruDef);
+        ruDef->setChecked(Configs::dataManager->settingsRepo->iris_rudef_enabled);
+    };
+    syncRuDef();
+    connect(engineEvents, &Engine::EngineEvents::settingsChanged, ruDef, [syncRuDef](const QStringList &) { syncRuDef(); });
+    connect(connection(), &Engine::ConnectionManager::connectionStateChanged, ruDef, [ruDef](Engine::ConnectionState state) {
+        ruDef->setEnabled(state != Engine::ConnectionState::Connecting && state != Engine::ConnectionState::Stopping);
+    });
+    connect(ruDef, &QCheckBox::toggled, this, [this, syncRuDef](bool checked) {
+        Engine::SettingsService::ApplyResult result;
+        const auto error = Engine::SettingsService::Update(
+            [checked](Configs::SettingsValues &values) { values.iris_rudef_enabled = checked; }, {}, &result);
+        syncRuDef();
+        if (error) {
+            MessageBoxWarning(QStringLiteral("rudef"), error->message);
+        } else if (result.restartNeeded) {
+            connection()->applyPendingRestart();
+        }
+    });
+    connectRow->addStretch(1);
+    connectRow->addWidget(ui->toolButton_startstop);
+    connectRow->addWidget(ruDef);
+    connectRow->addStretch(1);
+    entry->addLayout(connectRow);
+    dashboardLayout->addLayout(entry);
+    dashboardLayout->addWidget(new IrisLatencyPanel(dashboard), 0, Qt::AlignCenter);
+    leftLayout->addWidget(dashboard);
+    leftLayout->addWidget(profileSidebar);
+    leftLayout->addWidget(ui->splitter, 1);
+    ui->verticalLayout_3->removeItem(ui->horizontalLayout);
+    ui->horizontalLayout->setParent(nullptr);
+    leftLayout->addLayout(ui->horizontalLayout);
+    ui->profilesTableView->setShowGrid(false);
+
+    auto *settingsHero = new QFrame(settingsContent);
+    settingsHero->setObjectName("irisSettingsHero");
+    auto *settingsIntro = new QVBoxLayout(settingsHero);
+    settingsIntro->setContentsMargins(20, 15, 20, 15);
+    auto *settingsHeading = new QLabel(tr("Settings"), settingsHero);
+    settingsHeading->setObjectName("irisDashboardTitle");
+    settingsIntro->addWidget(settingsHeading);
+    auto *settingsHint = new QLabel(tr("Appearance, connection and tools in one place"), settingsHero);
+    settingsHint->setObjectName("irisSectionHint");
+    settingsHint->setWordWrap(true);
+    settingsIntro->addWidget(settingsHint);
+    settingsLayout->addWidget(settingsHero);
+    auto *settingsGrid = new IrisConnectionCard(settingsContent);
+    auto *settingsCards = new QBoxLayout(QBoxLayout::TopToBottom, settingsGrid);
+    settingsCards->setContentsMargins(0, 0, 0, 0);
+    settingsCards->setSpacing(10);
+    auto *settingsCard = new QFrame(settingsGrid);
+    settingsCard->setObjectName("irisSettingsCard");
+    auto *settingsMenu = new QVBoxLayout(settingsCard);
+    settingsMenu->setContentsMargins(12, 8, 12, 8);
+    settingsMenu->setSpacing(1);
+    for (auto *nav : {ui->toolButton_program, ui->toolButton_preferences, ui->toolButton_testing,
+                      ui->toolButton_routing, ui->toolButton_tools}) {
+        nav->setParent(settingsCard);
+        nav->setStyleSheet({}); // The old five controls each shipped their own style.
+        nav->setProperty("irisNav", true);
+        nav->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        nav->setIconSize(QSize(18, 18));
+        nav->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        nav->setFixedHeight(42);
+        settingsMenu->addWidget(nav);
+    }
+    ui->toolButton_preferences->setText(tr("General and appearance"));
+    settingsCards->addWidget(settingsCard, 3);
+
+    auto *modesCard = new QFrame(settingsGrid);
+    modesCard->setObjectName("irisSettingsCard");
+    auto *modes = new QVBoxLayout(modesCard);
+    modes->setContentsMargins(14, 10, 14, 10);
+    modes->setSpacing(7);
+    auto *modesTitle = new QLabel(tr("Connection modes"), modesCard);
+    modesTitle->setObjectName("irisSectionTitle");
+    modes->addWidget(modesTitle);
+    auto *toggles = new QHBoxLayout;
+    toggles->setSpacing(24);
+    toggles->addWidget(ui->checkBox_VPN);
+    toggles->addWidget(ui->checkBox_SystemProxy);
+    toggles->addStretch();
+    modes->addLayout(toggles);
+    settingsCards->addWidget(modesCard, 2, Qt::AlignTop);
+    settingsLayout->addWidget(settingsGrid);
+    ui->data_view->setMaximumHeight(74);
+    ui->data_view->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    settingsLayout->addWidget(ui->data_view);
+    settingsLayout->addStretch();
+
+    auto *oldToolbar = ui->horizontalLayout_2;
+    ui->verticalLayout_3->removeItem(oldToolbar);
+    delete oldToolbar;
+    ui->horizontalLayout_2 = nullptr;
+
+    pages->addWidget(home);
+    pages->addWidget(settingsPage);
+    auto *navigation = new QTabBar(ui->centralwidget);
+    navigation->setObjectName("irisNavigation");
+    navigation->setAccessibleName(tr("Main navigation"));
+    navigation->setDrawBase(false);
+    navigation->setExpanding(true);
+    navigation->setUsesScrollButtons(false);
+    navigation->setElideMode(Qt::ElideNone);
+    navigation->setFixedSize(310, 40);
+    navigation->addTab(tr("Home"));
+    navigation->addTab(tr("Settings"));
+    connect(navigation, &QTabBar::currentChanged, pages, [pages](int index) {
+        if (auto *oldPage = pages->currentWidget(); oldPage && oldPage->graphicsEffect()) oldPage->setGraphicsEffect(nullptr);
+        pages->setCurrentIndex(index);
+        auto *page = pages->currentWidget();
+        if (!page || !page->style()->styleHint(QStyle::SH_Widget_Animate, nullptr, page)) return;
+        auto *fade = new QGraphicsOpacityEffect(page);
+        page->setGraphicsEffect(fade);
+        auto *anim = new QPropertyAnimation(fade, "opacity", page);
+        anim->setDuration(180);
+        anim->setStartValue(0.80);
+        anim->setEndValue(1.0);
+        anim->setEasingCurve(QEasingCurve::OutCubic);
+        connect(anim, &QPropertyAnimation::finished, page, [page, fade] {
+            if (page->graphicsEffect() == fade) page->setGraphicsEffect(nullptr);
+        });
+        anim->start(QAbstractAnimation::DeleteWhenStopped);
+    });
+    connect(pages, &QStackedWidget::currentChanged, this, [this, pages, home](int) {
+        if (pages->currentWidget() == home) {
+            QTimer::singleShot(0, this, [this] {
+                refresh_proxy_list_column_size();
+                scheduleProxyListRefresh();
+            });
+        }
+    });
+    ui->verticalLayout_3->insertWidget(0, pages, 1);
+    ui->verticalLayout_3->addWidget(navigation, 0, Qt::AlignHCenter);
+    ui->verticalLayout_3->setStretch(0, 1);
+    ui->verticalLayout_3->setStretch(1, 0);
 
     ui->stats_widget->setAutoFillBackground(false);
     for (auto *tabs : {ui->tabWidget, ui->stats_widget}) {
@@ -228,6 +475,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     }
 
     ui->splitter->restoreState(DecodeB64IfValid(Configs::dataManager->settingsRepo->splitter_state));
+    if (ui->splitter->count() == 2 && ui->splitter->sizes().value(1) < 230) ui->splitter->setSizes({150, 280});
     setLogHighlighter(themeUsesDarkLog(Configs::dataManager->settingsRepo->theme));
     setupLogView();
     setupThemedIcons();
@@ -309,7 +557,51 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     connect(btnFilter, &QToolButton::toggled, static_cast<ProfilesTableFilterHeader*>(ui->profilesTableView->horizontalHeader()), &ProfilesTableFilterHeader::setFiltersVisible);
     connect(static_cast<ProfilesTableFilterHeader*>(ui->profilesTableView->horizontalHeader()), &ProfilesTableFilterHeader::closeRequested,
             btnFilter, [btnFilter] { btnFilter->setChecked(false); });
-    ui->tabWidget->setCornerWidget(btnFilter, Qt::TopRightCorner);
+    btnFilter->setText(tr("Filter profiles"));
+    btnFilter->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    auto *quickImport = new QToolButton(this);
+    quickImport->setObjectName("irisTableAction");
+    quickImport->setDefaultAction(ui->actionAdd_profile_from_File);
+    quickImport->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    profileActions->insertWidget(0, quickImport);
+    auto *quickSubscription = new QToolButton(this);
+    quickSubscription->setObjectName("irisTableAction");
+    quickSubscription->setDefaultAction(ui->menu_add_subscription);
+    quickSubscription->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    profileActions->insertWidget(1, quickSubscription);
+    btnFilter->setObjectName("irisTableAction");
+    ui->irisProfileTableHeader->addWidget(btnFilter);
+    ui->tabWidget->tabBar()->hide(); // Keep page IDs, group state and the original table model.
+    ui->irisAddSource->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    ui->irisAddSource->setDefaultAction(ui->actionAdd_New_Group);
+    auto *sources = ui->irisSourceList;
+    sources->setDragDropMode(QAbstractItemView::InternalMove);
+    sources->setDefaultDropAction(Qt::MoveAction);
+    sources->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(sources, &QListWidget::itemSelectionChanged, this, [this, sources] {
+        // Accessibility tools can select an item without changing the keyboard cursor.
+        const auto selected = sources->selectedItems();
+        if (selected.isEmpty()) return;
+        const int index = groupId2TabIndex(selected.constFirst()->data(Qt::UserRole).toInt());
+        if (index >= 0) ui->tabWidget->setCurrentIndex(index);
+    });
+    connect(sources->model(), &QAbstractItemModel::rowsMoved, this,
+            [this](const QModelIndex &, int first, int last, const QModelIndex &, int destination) {
+        if (first != last) return;
+        const int newIndex = destination > first ? destination - 1 : destination;
+        if (newIndex != first) ui->tabWidget->tabBar()->moveTab(first, newIndex);
+    });
+    connect(sources, &QWidget::customContextMenuRequested, this, [this, sources](const QPoint &pos) {
+        if (auto *item = sources->itemAt(pos)) {
+            sources->setCurrentItem(item);
+            ui->menuTesting->exec(sources->viewport()->mapToGlobal(pos));
+        } else {
+            QMenu menu(this);
+            menu.addAction(ui->actionAdd_New_Group);
+            menu.addAction(ui->menu_manage_groups);
+            menu.exec(sources->viewport()->mapToGlobal(pos));
+        }
+    });
     RegisterHotkey(false);
     auto last_size = Configs::dataManager->settingsRepo->mw_size.split("x");
     if (last_size.length() == 2) {
@@ -330,7 +622,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     ui->menuRouting_Menu->installEventFilter(this);
     ui->toolButton_testing->setMenu(ui->menuTesting);
     ui->toolButton_tools->setMenu(ui->menuTools);
-    ui->toolButton_program->installEventFilter(this);
 
     designMinimumSize = minimumSize();
     applyTopBarMetrics();
@@ -381,7 +672,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     }
 
     setupConnectionList();
-    ui->stats_widget->tabBar()->setCurrentIndex(Configs::dataManager->settingsRepo->stats_tab);
+    const int previousStatsTab = Configs::dataManager->settingsRepo->stats_tab;
+    ui->stats_widget->setCurrentIndex(previousStatsTab == ui->stats_widget->indexOf(ui->runtime_tab)
+                                    ? previousStatsTab : ui->stats_widget->indexOf(ui->Logs));
     connect(ui->stats_widget->tabBar(), &QTabBar::currentChanged, this, [=,this](int index)
     {
         Configs::dataManager->settingsRepo->stats_tab = ui->stats_widget->tabBar()->currentIndex();
@@ -1014,7 +1307,9 @@ MainWindow::~MainWindow() {
 void MainWindow::setupTrafficGraph() {
     auto &settings = Configs::dataManager->settingsRepo;
     trafficChart = new LiveChart(LiveChartOptions::trafficGraph(), this);
-    ui->graph_tab->layout()->addWidget(trafficChart);
+    auto *tile = findChild<QFrame *>(QStringLiteral("irisTrafficTile"));
+    (tile ? tile->layout() : ui->graph_tab->layout())->addWidget(trafficChart);
+    trafficChart->setMinimumHeight(92);
     set_traffic_lines({
         {QStringLiteral("proxy"), tr("Proxy"), Stats::TrafficLineKind::Proxy},
         {QStringLiteral("direct"), tr("Direct"), Stats::TrafficLineKind::Direct},

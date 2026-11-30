@@ -1533,6 +1533,14 @@ Throne will restart to complete the restore.</source>
         <source>Log lines matching this regular expression are dropped before they reach the log.</source>
         <translation>Строки, совпадающие с этим регулярным выражением, отбрасываются до попадания в журнал.</translation>
     </message>
+    <message>
+        <source>Light</source>
+        <translation>Светлая</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Тёмная</translation>
+    </message>
 </context>
 <context>
     <name>DialogEditGroup</name>
@@ -9938,6 +9946,62 @@ Error: %2</source>
             <numerusform>%n профилей не удалось протестировать: сеть была недоступна. Прежние результаты сохранены.</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Sources</source>
+        <translation>Подписки</translation>
+    </message>
+    <message>
+        <source>Profile sources</source>
+        <translation>Источники профилей</translation>
+    </message>
+    <message>
+        <source>Add source</source>
+        <translation>Добавить источник</translation>
+    </message>
+    <message>
+        <source>Filter profiles</source>
+        <translation>Фильтр профилей</translation>
+    </message>
+    <message>
+        <source>IRIS CONTROL</source>
+        <translation>ИРИС · УПРАВЛЕНИЕ</translation>
+    </message>
+    <message>
+        <source>Connection</source>
+        <translation>Подключение</translation>
+    </message>
+    <message>
+        <source>Home</source>
+        <translation>Главная</translation>
+    </message>
+    <message>
+        <source>Appearance, connection and tools in one place</source>
+        <translation>Оформление, подключение и инструменты в одном месте</translation>
+    </message>
+    <message>
+        <source>Connection modes</source>
+        <translation>Режимы подключения</translation>
+    </message>
+    <message>
+        <source>Main navigation</source>
+        <translation>Основная навигация</translation>
+    </message>
+    <message>
+        <source>Selected services use a direct connection without the VPN. Existing rules keep priority. Not available for full custom configurations.</source>
+        <translation>Выбранные сервисы подключаются напрямую, без VPN. Существующие правила имеют приоритет. Недоступно для полных пользовательских конфигураций.</translation>
+    </message>
+    <message>
+        <source>General and appearance</source>
+        <translation>Общие и оформление</translation>
+    </message>
+    <message>
+        <source>Monitoring</source>
+        <translation>Мониторинг</translation>
+    </message>
+    <message>
+        <source>Diagnostics</source>
+        <translation>Диагностика</translation>
+    </message>
 </context>
 <context>
     <name>OtpItem</name>
@@ -10175,6 +10239,10 @@ How to update?</source>
     <message>
         <source>No profiles found in the subscription: %1 was left unchanged.</source>
         <translation>В подписке не найдено профилей: группа %1 оставлена без изменений.</translation>
+    </message>
+    <message>
+        <source>The subscription provider returned a device-limit notice instead of servers. Check the device list or supported apps with your provider.</source>
+        <translation>Провайдер прислал предупреждение об ограничении устройств вместо списка серверов. Проверьте список устройств или поддерживаемых приложений у провайдера.</translation>
     </message>
     <message>
         <source>Added %1 profiles:
@@ -13024,6 +13092,46 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Kill switch is not active</source>
         <translation>Kill switch не активен</translation>
+    </message>
+    <message>
+        <source>Choose a profile</source>
+        <translation>Выбрать профиль</translation>
+    </message>
+    <message>
+        <source>Connect</source>
+        <translation>Подключиться</translation>
+    </message>
+    <message>
+        <source>Connecting…</source>
+        <translation>Подключение…</translation>
+    </message>
+    <message>
+        <source>Disconnect</source>
+        <translation>Отключиться</translation>
+    </message>
+    <message>
+        <source>Disconnecting…</source>
+        <translation>Отключение…</translation>
+    </message>
+    <message>
+        <source>Connected</source>
+        <translation>Подключено</translation>
+    </message>
+    <message>
+        <source>Click to cancel</source>
+        <translation>Нажми для отмены</translation>
+    </message>
+    <message>
+        <source>Closing the tunnel</source>
+        <translation>Закрываем соединение</translation>
+    </message>
+    <message>
+        <source>Ready to connect</source>
+        <translation>Готов к подключению</translation>
+    </message>
+    <message>
+        <source>Select from the list below</source>
+        <translation>Выбери профиль из списка ниже</translation>
     </message>
 </context>
 <context>
@@ -17229,6 +17337,45 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Disable</source>
         <translation>Отключить</translation>
+    </message>
+</context>
+<context>
+    <name>IrisLatencyPanel</name>
+    <message>
+        <source>Site response times</source>
+        <translation>Задержка сайтов</translation>
+    </message>
+    <message>
+        <source>Refresh site response times</source>
+        <translation>Обновить задержку сайтов</translation>
+    </message>
+    <message>
+        <source>Checks start after connecting</source>
+        <translation>Замеры начнутся после подключения</translation>
+    </message>
+    <message>
+        <source>Local proxy disabled</source>
+        <translation>Локальный прокси отключён</translation>
+    </message>
+    <message>
+        <source>HTTPS via profile · every minute</source>
+        <translation>HTTPS через профиль · раз в минуту</translation>
+    </message>
+    <message>
+        <source>%1 ms</source>
+        <translation>%1 мс</translation>
+    </message>
+    <message>
+        <source>HTTPS response: HTTP %1. Includes proxy, TLS and server response time.</source>
+        <translation>Ответ HTTPS: HTTP %1. Включает прокси, TLS и время ответа сервера.</translation>
+    </message>
+    <message>
+        <source>Unavailable</source>
+        <translation>Нет ответа</translation>
+    </message>
+    <message>
+        <source>No HTTPS response through the active local proxy.</source>
+        <translation>Нет ответа HTTPS через активный локальный прокси.</translation>
     </message>
 </context>
 </TS>

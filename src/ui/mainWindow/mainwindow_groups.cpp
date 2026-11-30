@@ -3,6 +3,7 @@
 #include <QAbstractItemView>
 #include <QMenu>
 #include <QMessageBox>
+#include <QSignalBlocker>
 #include <QTextDocument>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -19,6 +20,10 @@
 
 void MainWindow::on_tabWidget_currentChanged(int index) {
     if (Configs::dataManager->settingsRepo->refreshing_group_list) return;
+    {
+        const QSignalBlocker blocker(ui->irisSourceList);
+        ui->irisSourceList->setCurrentRow(index);
+    }
     const auto gid = tabIndex2GroupId(index);
     if (gid == Configs::dataManager->settingsRepo->current_group) return;
     show_group(gid);
@@ -75,6 +80,9 @@ void MainWindow::updateTabToolTip(int gid) {
         }
         html += QStringLiteral("</div>");
         ui->tabWidget->setTabToolTip(tabIdx, html);
+    }
+    if (auto *item = ui->irisSourceList->item(tabIdx); item && item->data(Qt::UserRole).toInt() == gid) {
+        item->setToolTip(ui->tabWidget->tabToolTip(tabIdx));
     }
 }
 
@@ -165,6 +173,16 @@ void MainWindow::refresh_groups() {
         show_group(Configs::dataManager->settingsRepo->current_group);
     }
 
+    {
+        const QSignalBlocker blocker(ui->irisSourceList);
+        ui->irisSourceList->clear();
+        for (int i = 0; i < index; ++i) {
+            auto *item = new QListWidgetItem(ui->tabWidget->tabText(i), ui->irisSourceList);
+            item->setData(Qt::UserRole, ui->tabWidget->tabBar()->tabData(i));
+            item->setToolTip(ui->tabWidget->tabToolTip(i));
+        }
+        if (index > 0) ui->irisSourceList->setCurrentRow(ui->tabWidget->currentIndex());
+    }
     Configs::dataManager->settingsRepo->refreshing_group_list = false;
 }
 

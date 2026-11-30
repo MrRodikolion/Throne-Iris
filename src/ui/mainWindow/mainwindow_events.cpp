@@ -135,7 +135,7 @@ void MainWindow::hideEvent(QHideEvent *event) {
 
 void MainWindow::syncConnectionViewState() {
     const bool inView = isVisible() && !isMinimized()
-        && ui->stats_widget->currentWidget() == ui->connections_tab;
+        && ui->connections->isVisible() && !ui->connections->visibleRegion().isEmpty();
     Stats::connection_lister->SetInView(inView);
 }
 
@@ -232,11 +232,8 @@ bool MainWindow::eventFilter(QObject *obj, QEvent *event) {
         return true;
     }
 
-    if (type == QEvent::Resize && obj == ui->toolButton_program) {
-        const int h = ui->toolButton_program->height();
-        if (h > 0 && ui->toolButton_startstop->height() != h) {
-            ui->toolButton_startstop->setFixedSize(h, h);
-        }
+    if (obj == ui->connections && (type == QEvent::Resize || type == QEvent::Show || type == QEvent::Hide)) {
+        QTimer::singleShot(0, this, &MainWindow::syncConnectionViewState);
     }
     // The viewport, not the window: splitter moves and scrollbar toggles change its width too.
     if (type == QEvent::Resize && obj == ui->profilesTableView->viewport()) {

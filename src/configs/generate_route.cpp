@@ -2,6 +2,7 @@
 #include "include/configs/generate_internal.h"
 #include "include/api/RPC.h"
 #include "include/configs/AutoSelectorPlan.h"
+#include "include/configs/IrisRuDef.h"
 #include "include/configs/common/ResolverSource.h"
 #include "include/configs/common/utils.h"
 #include "include/global/Configs.hpp"
@@ -515,6 +516,10 @@ namespace Configs {
             if (!routeChain->isRaw && defOut == blockID) {
                 append(QJsonObject{{"action", "reject"}}, Kind::BlockFinal);
             }
+            // Existing explicit rules, rejects and strict tunnel gates keep their priority.
+            appendIfSet(IrisRuDef::Rule(settings.iris_rudef_enabled && ctx.policy.fullRouting &&
+                                       !routeChain->isRaw && !ctx.l3Bridge && defOut != blockID &&
+                                       vpnFallthroughRules.isEmpty()), Kind::IrisRuDef);
             if (originsKnown && origins.size() == routeRules.size()) ctx.result->routeRuleOrigins = origins;
 
             QJsonObject route = routeChain->isRaw ? rawRouteObj : QJsonObject{};

@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <array>
+#include <functional>
 
 #include <QHostAddress>
 
@@ -34,6 +35,8 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFrame>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QHeaderView>
 #include <QIcon>
 #include <QLabel>
@@ -314,6 +317,40 @@ void MainWindow::applyConnectionSort(Stats::ConnectionSort sort)
     connectionFilterHeader->setSortSection(ColumnForSort(applied), Stats::SortIsDescending(applied, Stats::connection_lister->isSortAscending()));
 }
 
+namespace {
+    class IrisTileArea final : public QScrollArea {
+    public:
+        explicit IrisTileArea(QWidget *parent) : QScrollArea(parent) {
+            setObjectName("irisTileArea");
+            setFrameShape(QFrame::NoFrame);
+            setWidgetResizable(true);
+            setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            setMinimumHeight(130);
+            auto *content = new QWidget(this);
+            setWidget(content);
+            tiles = new QBoxLayout(QBoxLayout::TopToBottom, content);
+            tiles->setContentsMargins(0, 0, 0, 0);
+            tiles->setSpacing(9);
+            tiles->setSizeConstraint(QLayout::SetMinimumSize);
+        }
+
+        QBoxLayout *tiles = nullptr;
+        std::function<void()> viewportChanged;
+
+    protected:
+        bool viewportEvent(QEvent *event) override {
+            const bool handled = QScrollArea::viewportEvent(event);
+            if ((event->type() == QEvent::Resize || event->type() == QEvent::Show) && tiles != nullptr) {
+                // Use the outside width so a scrollbar can't flip the layout back and forth around the breakpoint.
+                const auto direction = width() >= 620 ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom;
+                if (direction != tiles->direction()) tiles->setDirection(direction);
+                if (viewportChanged) viewportChanged();
+            }
+            return handled;
+        }
+    };
+}
+
 void MainWindow::setupConnectionFilter()
 {
     auto* btnFilter = new QToolButton(this);
@@ -344,21 +381,74 @@ void MainWindow::setupConnectionFilter()
     graphOptionsButton->setToolTip(tr("Graph options"));
     connect(graphOptionsButton, &QToolButton::clicked, this, &MainWindow::show_traffic_graph_options);
 
-    auto* connectionButtons = buttonGroup({btnFilter, connectionExpandButton, connectionCloseAllButton});
-    // A tab widget has one top-right corner, so the Logs and Graph tabs' buttons share it.
-    auto* logButtons = buttonGroup({logJumpLatestButton, logFilterButton});
-    auto* corner = buttonGroup({logButtons, connectionButtons, graphOptionsButton});
-    ui->stats_widget->setCornerWidget(corner, Qt::TopRightCorner);
-
-    auto syncCorner = [=,this] {
-        const auto* current = ui->stats_widget->currentWidget();
-        connectionButtons->setVisible(current == ui->connections_tab);
-        logButtons->setVisible(current == ui->Logs);
-        graphOptionsButton->setVisible(current == ui->graph_tab);
-        corner->setVisible(current == ui->connections_tab || current == ui->Logs || current == ui->graph_tab);
+    auto *connectionButtons = buttonGroup({btnFilter, connectionExpandButton, connectionCloseAllButton});
+    auto *logButtons = buttonGroup({logJumpLatestButton, logFilterButton});
+    ui->stats_widget->setCornerWidget(logButtons, Qt::TopRightCorner);
+    auto syncLogButtons = [this, logButtons] {
+        logButtons->setVisible(ui->stats_widget->currentWidget() == ui->Logs);
     };
-    connect(ui->stats_widget, &QTabWidget::currentChanged, this, [syncCorner](int) { syncCorner(); });
-    syncCorner();
+    connect(ui->stats_widget, &QTabWidget::currentChanged, this, syncLogButtons);
+    const int connectionLegacyTab = ui->stats_widget->indexOf(ui->connections_tab);
+    const int graphLegacyTab = ui->stats_widget->indexOf(ui->graph_tab);
+    ui->stats_widget->setTabVisible(connectionLegacyTab, false);
+    ui->stats_widget->setTabVisible(graphLegacyTab, false);
+    syncLogButtons();
+
+    auto *diagnostics = new QDialog(this);
+    diagnostics->setObjectName("irisDiagnostics");
+    diagnostics->setWindowTitle(tr("Diagnostics"));
+    diagnostics->resize(710, 440);
+    auto *diagnosticsLayout = new QVBoxLayout(diagnostics);
+    diagnosticsLayout->addWidget(ui->stats_widget);
+
+    auto *strip = new QWidget(ui->down_tab);
+    auto *stripLayout = new QHBoxLayout(strip);
+    stripLayout->setContentsMargins(1, 0, 1, 4);
+    auto *heading = new QLabel(tr("Monitoring"), strip);
+    heading->setObjectName("irisSectionTitle");
+    stripLayout->addWidget(heading);
+    stripLayout->addStretch();
+    auto *diagnosticsButton = new QToolButton(strip);
+    diagnosticsButton->setObjectName("irisTableAction");
+    diagnosticsButton->setText(tr("Diagnostics"));
+    diagnosticsButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    connect(diagnosticsButton, &QToolButton::clicked, diagnostics, [diagnostics] {
+        diagnostics->show();
+        diagnostics->raise();
+        diagnostics->activateWindow();
+    });
+    stripLayout->addWidget(diagnosticsButton);
+
+    auto *area = new IrisTileArea(ui->down_tab);
+    auto makeTile = [this](const QString &name, const QString &title, QWidget *controls) {
+        auto *tile = new QFrame(this);
+        tile->setObjectName(name);
+        tile->setProperty("irisMonitorTile", true);
+        tile->setMinimumHeight(165);
+        auto *content = new QVBoxLayout(tile);
+        content->setContentsMargins(7, 5, 7, 7);
+        content->setSpacing(4);
+        auto *header = new QHBoxLayout;
+        auto *label = new QLabel(title, tile);
+        label->setObjectName("irisSectionTitle");
+        header->addWidget(label);
+        header->addStretch();
+        header->addWidget(controls);
+        content->addLayout(header);
+        return tile;
+    };
+    auto *chartTile = makeTile(QStringLiteral("irisTrafficTile"), tr("Traffic Graph"), graphOptionsButton);
+    auto *connectionsTile = makeTile(QStringLiteral("irisConnectionsTile"), tr("Connections"), connectionButtons);
+    connectionsTile->layout()->addWidget(ui->connections);
+    ui->connections->setMinimumHeight(82);
+    area->tiles->addWidget(chartTile, 1);
+    area->tiles->addWidget(connectionsTile, 1);
+    ui->verticalLayout->addWidget(strip);
+    ui->verticalLayout->addWidget(area, 1);
+    auto laterSync = [this] { QTimer::singleShot(0, this, &MainWindow::syncConnectionViewState); };
+    area->viewportChanged = laterSync;
+    connect(area->verticalScrollBar(), &QScrollBar::valueChanged, this, laterSync);
+    ui->connections->installEventFilter(this);
 
     connectionFilterDebounce = new QTimer(this);
     connectionFilterDebounce->setSingleShot(true);

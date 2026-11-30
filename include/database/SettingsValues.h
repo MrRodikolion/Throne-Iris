@@ -34,6 +34,7 @@ namespace Configs {
         QStringList service_check_disabled = {};
         int url_test_timeout_ms = 3000;
         bool disable_tray = false;
+        bool iris_rudef_enabled = false;
         int test_concurrent = 10;
         int current_group = 0;
         QString mux_protocol = "smux";

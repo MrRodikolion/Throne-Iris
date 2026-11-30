@@ -159,6 +159,34 @@ static const QMap<QString, ThemeColors> &customThemes() {
             .runningRow = "#2E4A62",
         };
 
+
+        m["irislight"] = {
+            .window = "#FAF9FD", .windowText = "#252333",
+            .base = "#FAF9FD", .alternateBase = "#FAF9FD", .text = "#252333",
+            .button = "#EFEDF6", .buttonText = "#252333", .brightText = "#252333",
+            .highlight = "#EEE7FC", .highlightedText = "#252333", .link = "#5737B0",
+            .tooltipBase = "#EFEDF6", .tooltipText = "#252333",
+            .placeholder = "#5F5B72", .disabledText = "#5F5B72", .runningRow = "#EEE7FC",
+        };
+
+        m["irisdark"] = {
+            .window = "#17171E", .windowText = "#F0EDF9",
+            .base = "#17171E", .alternateBase = "#17171E", .text = "#F0EDF9",
+            .button = "#22212C", .buttonText = "#F0EDF9", .brightText = "#F0EDF9",
+            .highlight = "#302642", .highlightedText = "#F0EDF9", .link = "#BFA9FF",
+            .tooltipBase = "#22212C", .tooltipText = "#F0EDF9",
+            .placeholder = "#B6AFC5", .disabledText = "#B6AFC5", .runningRow = "#302642",
+        };
+
+        m["irisamoled"] = {
+            .window = "#000000", .windowText = "#F0EDF9",
+            .base = "#000000", .alternateBase = "#000000", .text = "#F0EDF9",
+            .button = "#09090C", .buttonText = "#F0EDF9", .brightText = "#F0EDF9",
+            .highlight = "#1C142B", .highlightedText = "#F0EDF9", .link = "#BFA9FF",
+            .tooltipBase = "#09090C", .tooltipText = "#F0EDF9",
+            .placeholder = "#B6AFC5", .disabledText = "#B6AFC5", .runningRow = "#1C142B",
+        };
+
         return m;
     }();
     return themes;
@@ -390,8 +418,68 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
         // After the palette: Qt darkens a title bar only while the app palette is dark.
         requestColorScheme(colors.windowText.lightness() > colors.window.lightness() ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
 #endif
-        themeSheet = lowerTheme == "qdarkstyle" ? ReadFileText(":/qdarkstyle/dark/darkstyle.qss")
-                                                : ReadFileText(":/qss/" + lowerTheme + ".css");
+        if (lowerTheme.startsWith("iris")) {
+            const auto border = lowerTheme == "irislight" ? "#D5D1E2" :
+                lowerTheme == "irisamoled" ? "#373042" : "#48405A";
+            const auto heroA = lowerTheme == "irislight" ? "#E7D8FF" : (lowerTheme == "irisamoled" ? "#20113E" : "#392262");
+            const auto heroB = lowerTheme == "irislight" ? "#D8F4F4" : (lowerTheme == "irisamoled" ? "#091920" : "#16343C");
+            const auto softTile = lowerTheme == "irislight" ? "#F0ECFB" : (lowerTheme == "irisamoled" ? "#100D17" : "#242035");
+            themeSheet = QStringLiteral(
+                "QWidget { background-color: palette(window); color: palette(window-text); }"
+                "QMenuBar, QMenu, QToolBar, QHeaderView::section { background: palette(button); }"
+                "QPushButton, QLineEdit, QComboBox { border: 1px solid %1; border-radius: 10px; padding: 6px 9px; }"
+                "QPushButton:focus, QLineEdit:focus, QComboBox:focus { border: 1px solid %2; }"
+                "QHeaderView::section { border: 0; border-bottom: 1px solid %1; padding: 6px; }"
+                "QTableView { background: palette(base); gridline-color: %1; }"
+                "QFrame#irisProfileSidebar, QFrame#irisProfileBody { border: 1px solid %1; border-radius: 18px; background: %5; }"
+                "QSplitter#irisProfilesSplit::handle { background: palette(window); width: 8px; }"
+                "QSplitter#irisProfilesSplit::handle:hover { background: %1; }"
+                "QListWidget#irisSourceList { border: 0; }"
+                "QListWidget#irisSourceList::item { padding: 7px; }"
+                "QListWidget#irisSourceList::item:selected { background: palette(highlight); color: palette(highlighted-text); border-left: 2px solid %2; }"
+                "QLabel#irisProfilesTitle { font-weight: bold; }"
+                "QFrame#irisDashboard, QFrame#irisSettingsHero { border: 1px solid %1; border-radius: 24px; background: qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 %3,stop:1 %4); }"
+                "QFrame#irisLatencyPanel { border: 1px solid %1; border-radius: 16px; background: %5; }"
+                "QFrame#irisDashboard QLabel, QFrame#irisDashboard QCheckBox { background: transparent; border: 0; }"
+                "QCheckBox#irisRuDefSwitch { spacing: 5px; padding: 6px 3px; font-weight: 650; }"
+                "QCheckBox#irisRuDefSwitch::indicator { width: 30px; height: 16px; image: url(:/icon/iris-rudef-off.png); }"
+                "QCheckBox#irisRuDefSwitch::indicator:checked { image: url(:/icon/iris-rudef-on.png); }"
+                "QLabel#irisEyebrow { color: %2; font-size: 10px; font-weight: 700; }"
+                "QLabel#irisDashboardTitle { font-size: 23px; font-weight: 650; }"
+                "QFrame#irisSettingsCard { border: 1px solid %1; border-radius: 18px; background: %5; }"
+                "QFrame#irisSettingsHero QLabel, QFrame#irisSettingsCard QLabel, QFrame#irisSettingsCard QCheckBox, QFrame#irisProfileSidebar QLabel, QFrame#irisProfileBody QLabel { border: 0; background: transparent; }"
+                "QFrame[irisMonitorTile=\"true\"] { border: 1px solid %1; border-radius: 18px; background: %5; }"
+                "QFrame[irisMonitorTile=\"true\"] QLabel { border: 0; background: transparent; }"
+                "QFrame[irisMonitorTile=\"true\"] QToolButton { border: 1px solid transparent; border-radius: 4px; padding: 3px; background: transparent; }"
+                "QFrame[irisMonitorTile=\"true\"] QToolButton:hover, QFrame[irisMonitorTile=\"true\"] QToolButton:checked { border-color: %1; background: palette(button); }"
+                "QTreeView#connections { border: 0; background: palette(base); }"
+                "QLabel#irisSectionHint, QLabel#irisLatencyHint { color: palette(placeholder-text); }"
+                "QLabel#irisSectionTitle, QLabel#irisSourcesTitle, QLabel#irisProfilesTitle { font-weight: 700; }"
+                "QToolButton[irisNav=\"true\"] { text-align: left; padding: 5px 12px; border: 1px solid transparent; border-bottom-color: %1; border-radius: 10px; background: transparent; }"
+                "QToolButton[irisNav=\"true\"]:hover, QToolButton[irisNav=\"true\"]:focus { border-color: %2; background: palette(button); }"
+                "QToolButton[irisNav=\"true\"]::menu-indicator { subcontrol-origin: padding; subcontrol-position: right center; right: 9px; }"
+                "QToolButton#irisTableAction, QToolButton#irisAddSource { border: 1px solid %1; border-radius: 10px; background: palette(button); padding: 5px 9px; }"
+                "QToolButton#irisTableAction:hover, QToolButton#irisTableAction:checked, QToolButton#irisAddSource:hover { border-color: %2; }"
+                "QTabBar#irisNavigation::tab { border: 1px solid transparent; border-radius: 16px; margin: 2px; padding: 7px 23px; min-width: 86px; color: palette(window-text); font-weight: 650; }"
+                "QTabBar#irisNavigation::tab:selected { background: palette(highlight); color: palette(highlighted-text); border: 1px solid %2; border-radius: 15px; }"
+                "QTabBar#irisNavigation::tab:hover { background: palette(button); }"
+                "QTableView#profilesTableView { border: 1px solid %1; border-radius: 12px; alternate-background-color: %5; }"
+                "QTableView#profilesTableView::item { border-bottom: 1px solid %1; padding-left: 4px; padding-right: 4px; }"
+                "QCheckBox#checkBox_VPN::indicator, QCheckBox#checkBox_SystemProxy::indicator { width: 12px; height: 12px; border: 1px solid %1; border-radius: 3px; background: palette(button); }"
+                "QCheckBox#checkBox_VPN::indicator:checked, QCheckBox#checkBox_SystemProxy::indicator:checked { background: %2; border-color: %2; }"
+                "QLabel#irisLatencyTitle { font-weight: 700; }"
+                "QLabel#irisLatencyHint { color: palette(placeholder-text); font-size: 11px; }"
+                "QLabel#irisLatencyValue { color: %2; font-weight: 650; }"
+                "QToolButton#irisLatencyRefresh { color: %2; background: transparent; border: 0; font-size: 17px; }"
+                "QToolButton#irisLatencyRefresh:hover, QToolButton#irisLatencyRefresh:focus { border: 1px solid %1; border-radius: 5px; }"
+                "QToolButton#irisLatencyRefresh:disabled { color: palette(placeholder-text); }"
+                "QTabBar::tab { border: none; border-bottom: 2px solid transparent; padding: 6px 12px; }"
+                "QTabBar::tab:selected { border-bottom-color: %2; }"
+            ).arg(QString::fromLatin1(border), colors.link.name(), QString::fromLatin1(heroA), QString::fromLatin1(heroB), QString::fromLatin1(softTile));
+        } else {
+            themeSheet = lowerTheme == "qdarkstyle" ? ReadFileText(":/qdarkstyle/dark/darkstyle.qss")
+                                                    : ReadFileText(":/qss/" + lowerTheme + ".css");
+        }
     } else {
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
         // Before restyling: a style takes its palette from the platform theme, which honours the requested scheme.

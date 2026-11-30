@@ -28,6 +28,8 @@
 #include "include/ui/utils/ProfilesTableFilterHeader.h"
 #include "include/ui/utils/ProfilesTableModel.h"
 #include "include/ui/widget/LiveChart.h"
+#include "include/ui/widget/IrisLatencyPanel.hpp"
+#include "include/global/HTTPRequestHelper.hpp"
 #include "include/ui/widget/StartStopButton.hpp"
 
 namespace {
@@ -72,13 +74,8 @@ void MainWindow::applyTopBarMetrics() {
     }
     for (auto* b : menuButtons) b->setMinimumWidth(uniformButtonWidth);
 
-    auto* centralLayout = centralWidget()->layout();
-    // Nested layouts keep stale minimums until the next layout pass.
-    centralLayout->activate();
-    const QMargins margins = centralLayout->contentsMargins();
-    // Top bar only: the rows below show profile names, and an explicit minimum never shrinks back (#2081).
-    const int topBarWidth = ui->horizontalLayout_2->minimumSize().width() + margins.left() + margins.right();
-    setMinimumSize(qMax(designMinimumSize.width(), topBarWidth),
+    centralWidget()->layout()->activate();
+    setMinimumSize(designMinimumSize.width(),
                    qMax(designMinimumSize.height(), minimumSizeHint().height()));
 }
 
@@ -344,6 +341,12 @@ void MainWindow::refresh_startstop_button() {
     else if (get_profile_to_start() >= 0) state = StartStopButton::State::Idle;
     else state = StartStopButton::State::Disabled;
     btn->setState(state);
+    if (auto *latency = findChild<IrisLatencyPanel *>()) {
+        const bool active = running && connState == ConnectionState::Running;
+        const bool canProbe = active && !settings->disable_mixed_inbound;
+        latency->setConnection(active ? running->id : -1, canProbe,
+                               canProbe ? Configs_network::MixedInboundProxy() : QNetworkProxy());
+    }
 
     auto lock = StartStopButton::Lock::Hidden;
     if (settings->kill_switch) {

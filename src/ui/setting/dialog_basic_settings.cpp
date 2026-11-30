@@ -17,7 +17,6 @@
 #include "include/ui/setting/ServiceCheckSelector.h"
 #include "include/ui/utils/ValidationForm.h"
 
-#include <QStyleFactory>
 #include <QFileDialog>
 #include <QInputDialog>
 #include <QMessageBox>
@@ -342,10 +341,10 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     const int logFontSize = snapshot_.log_font_size;
     ui->log_font_size->setCurrentText(Int2String(logFontSize > 0 ? logFontSize : qApp->font().pointSize()));
     CACHE.shownLogFontSize = ui->log_font_size->currentText().toInt();
-    ui->theme->addItems(QStyleFactory::keys());
-    ui->theme->addItem("QDarkStyle");
-    // Custom stylesheet themes, not QStyleFactory keys.
-    ui->theme->addItems({"FlatGray", "LightBlue", "SoftPink", "BlackSoft"});
+    ui->theme->clear();
+    ui->theme->addItem(tr("Light"), "IrisLight");
+    ui->theme->addItem(tr("Dark"), "IrisDark");
+    ui->theme->addItem(QStringLiteral("AMOLED"), "IrisAmoled");
     ui->enable_custom_icon->setChecked(snapshot_.use_custom_icons);
     ui->follow_status_in_taskbar->setChecked(snapshot_.follow_status_in_taskbar);
     ui->follow_status_in_taskbar->setEnabled(ui->enable_custom_icon->isChecked());
@@ -374,16 +373,11 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
             }
         }
     });
-    bool ok;
-    auto themeId = snapshot_.theme.toInt(&ok);
-    if (ok) {
-        ui->theme->setCurrentIndex(themeId);
-    } else {
-        ui->theme->setCurrentText(snapshot_.theme);
-    }
-    connect(ui->theme, &QComboBox::currentIndexChanged, this, [=,this](int index) {
-        themeManager()->ApplyTheme(ui->theme->currentText());
-        CACHE.theme = ui->theme->currentText().trimmed();
+    ui->theme->setCurrentIndex(qMax(0, ui->theme->findData(snapshot_.theme)));
+    connect(ui->theme, &QComboBox::currentIndexChanged, this, [this](int) {
+        const auto theme = ui->theme->currentData().toString();
+        themeManager()->ApplyTheme(theme);
+        CACHE.theme = theme;
         refreshUrlSchemeStatus();
     });
 

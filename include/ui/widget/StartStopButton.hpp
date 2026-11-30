@@ -64,15 +64,13 @@ private:
     void setLoopRunning(QPropertyAnimation *anim, bool running);
     void updateLoops();
     void updateToolTip();
-    void ensureChromeCache();
+    QString actionLabel() const;
     QRectF lockBox(const QRectF &area) const;
     QColor lockColor() const;
     qreal lockOpacity() const;
     void paintLock(QPainter &p, const QRectF &area);
 
-    QColor modeColor(Mode m) const;
     QColor idleRingColor() const;
-    QColor glyphColor() const;
     QColor targetRingColor() const;
 
     State m_state = State::Idle; // forced to Disabled in the constructor
@@ -92,12 +90,6 @@ private:
     QPropertyAnimation *m_spinAnim = nullptr;
 
     bool m_shown = false;
-
-    QPixmap m_chromeCache;
-    QSize m_chromeKeySize;
-    qreal m_chromeKeyDpr = 0.0;
-    uint m_chromeKeyState = 0;
-    uint m_chromeKeySub = 0;
 
     QPixmap m_lockCache;
     Lock m_lockKeyLock = Lock::Hidden;

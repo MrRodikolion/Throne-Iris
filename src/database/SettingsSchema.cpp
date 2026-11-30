@@ -59,6 +59,7 @@ namespace Configs::SettingsSchema {
                 {"service_check_disabled", &SettingsValues::service_check_disabled, Portable, UiProfileList},
                 {"url_test_timeout_ms", &SettingsValues::url_test_timeout_ms, Portable, NoEffect, IntRange{0, 60000}},
                 {"disable_tray", &SettingsValues::disable_tray, Host, UiTray},
+                {"iris_rudef_enabled", &SettingsValues::iris_rudef_enabled, Host, RestartRouting},
                 // 0 runs the core's own maximum.
                 {"test_concurrent", &SettingsValues::test_concurrent, Portable, NoEffect, IntRange{0, 499}},
                 {"current_group", &SettingsValues::current_group},
