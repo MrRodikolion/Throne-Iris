@@ -58,7 +58,7 @@ cat >"$PKG/DEBIAN/postinst" <<-'EOF'
 mkdir -p /usr/share/applications
 cat >/usr/share/applications/Throne.desktop<<-END
 [Desktop Entry]
-Name=Throne
+Name=Throne Iris
 Comment=Qt based cross-platform GUI proxy configuration manager (backend: sing-box)
 Exec=sh -c "PATH=/opt/Throne:$PATH /opt/Throne/Throne -appdata"
 Icon=/opt/Throne/Throne.png

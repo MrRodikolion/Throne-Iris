@@ -1029,8 +1029,8 @@ Throne در پس‌زمینه دوباره تلاش می‌کند و راه‌ا
 <context>
     <name>DialogAbout</name>
     <message>
-        <source>About Throne</source>
-        <translation>درباره Throne</translation>
+        <source>About %1</source>
+        <translation>درباره %1</translation>
     </message>
     <message>
         <source>Version:</source>

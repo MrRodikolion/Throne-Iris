@@ -279,7 +279,7 @@ void MainWindow::refresh_status(const QString &traffic_update) {
     refresh_startstop_button();
 }
 
-// The window title stays the plain "Throne" from the .ui: this status shows in the window itself.
+// The window title stays the plain brand title from the .ui: this status shows in the window itself.
 void MainWindow::refresh_tray_tooltip() {
     if (tray == nullptr) return;
     const auto* settings = Configs::dataManager->settingsRepo.get();
@@ -302,7 +302,7 @@ void MainWindow::refresh_tray_tooltip() {
     if (settings->kill_switch && killSwitchState == Sys::KillSwitch::State::Failed) {
         tt << "[" + (killSwitchBlocking ? tr("Kill switch is blocking traffic") : tr("Kill switch: not active")) + "]";
     }
-    tt << software_name;
+    tt << QApplication::applicationDisplayName();
     if (!activeRouteName.isEmpty()) {
         tt << "[" + activeRouteName + "]";
     }

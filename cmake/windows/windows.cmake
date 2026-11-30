@@ -8,10 +8,10 @@ generate_product_version(
         QV2RAY_RC
         ICON "${CMAKE_SOURCE_DIR}/res/Throne.ico"
         NAME "Throne"
-        BUNDLE "Throne"
+        BUNDLE "Throne Iris"
         COMPANY_NAME "Throne"
         COMPANY_COPYRIGHT "Throne"
-        FILE_DESCRIPTION "Throne"
+        FILE_DESCRIPTION "Throne Iris"
         ORIGINAL_FILENAME "Throne.exe"
         VERSION_MAJOR ${NKR_VERSION_MAJOR}
         VERSION_MINOR ${NKR_VERSION_MINOR}
