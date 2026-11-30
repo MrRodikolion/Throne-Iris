@@ -61,6 +61,7 @@ namespace Configs::SettingsSchema {
                 {"disable_tray", &SettingsValues::disable_tray, Host, UiTray},
                 {"iris_rudef_enabled", &SettingsValues::iris_rudef_enabled, Host, RestartRouting},
                 {"iris_auto_tun", &SettingsValues::iris_auto_tun, Host, NoEffect},
+                {"iris_include_prereleases", &SettingsValues::iris_include_prereleases, Host, NoEffect},
                 {"iris_show_connections", &SettingsValues::iris_show_connections, Host, NoEffect},
                 {"iris_show_traffic", &SettingsValues::iris_show_traffic, Host, NoEffect},
                 // 0 runs the core's own maximum.

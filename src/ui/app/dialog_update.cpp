@@ -11,10 +11,10 @@
 #include "NkrVersion.h"
 
 DialogUpdate::DialogUpdate(const QString &version, bool preRelease, const QString &notes, const QUrl &releaseUrl,
-                           bool canUpdate, const QString &notice, QWidget *parent) : QDialog(parent) {
+                           const QUrl &downloadUrl, const QString &notice, QWidget *parent) : QDialog(parent) {
     setWindowTitle(preRelease ? tr("Update (Pre-release)") : tr("Update"));
 
-    auto *heading = new QLabel(tr("Throne %1 is available, you are using %2.").arg(version, QStringLiteral(NKR_VERSION)), this);
+    auto *heading = new QLabel(tr("Throne Iris %1 is available, you are using %2.").arg(version, QStringLiteral(NKR_VERSION)), this);
     heading->setTextFormat(Qt::PlainText);
     heading->setWordWrap(true);
 
@@ -40,13 +40,12 @@ DialogUpdate::DialogUpdate(const QString &version, bool preRelease, const QStrin
     }
 
     auto *buttons = new QDialogButtonBox(this);
-    if (canUpdate) buttons->addButton(tr("Update", "button"), QDialogButtonBox::AcceptRole);
+    auto *download = buttons->addButton(tr("Download Iris"), QDialogButtonBox::ActionRole);
+    connect(download, &QPushButton::clicked, this, [this, downloadUrl] {
+        if (QDesktopServices::openUrl(downloadUrl)) accept();
+    });
     auto *openInBrowser = buttons->addButton(tr("Open in browser"), QDialogButtonBox::ActionRole);
     buttons->addButton(tr("Close"), QDialogButtonBox::RejectRole);
-    connect(buttons, &QDialogButtonBox::accepted, this, [this] {
-        emit updateRequested();
-        accept();
-    });
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(openInBrowser, &QPushButton::clicked, this, [this, releaseUrl] {
         QDesktopServices::openUrl(releaseUrl);

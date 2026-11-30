@@ -287,6 +287,14 @@ Outbound: %4</translation>
         <source>Close</source>
         <translation>Закрыть</translation>
     </message>
+    <message>
+        <source>Throne Iris %1 is available, you are using %2.</source>
+        <translation>Доступен Throne Iris %1. У вас установлена версия %2.</translation>
+    </message>
+    <message>
+        <source>Download Iris</source>
+        <translation>Скачать Iris</translation>
+    </message>
 </context>
 <context>
     <name>DialogAutoSelector</name>
@@ -10069,6 +10077,30 @@ Error: %2</source>
     <message>
         <source>No profiles in this group</source>
         <translation>В этой группе пока нет профилей</translation>
+    </message>
+    <message>
+        <source>Include beta and pre-release updates</source>
+        <translation>Учитывать беты и пререлизы</translation>
+    </message>
+    <message>
+        <source>Iris updates</source>
+        <translation>Обновления Iris</translation>
+    </message>
+    <message>
+        <source>This build has no release version. Open the Iris releases page instead?</source>
+        <translation>У этой сборки нет номера релиза. Открыть страницу релизов Iris?</translation>
+    </message>
+    <message>
+        <source>Invalid GitHub response.</source>
+        <translation>Не удалось прочитать ответ GitHub.</translation>
+    </message>
+    <message>
+        <source>No newer Iris release for this platform.</source>
+        <translation>Более новой сборки Iris для этой платформы нет.</translation>
+    </message>
+    <message>
+        <source>Download the Iris package, then close Iris and install it. It will not install automatically.</source>
+        <translation>Скачайте пакет Iris, затем закройте приложение и установите обновление. Автоматической установки нет.</translation>
     </message>
 </context>
 <context>

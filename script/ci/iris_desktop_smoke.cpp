@@ -5,6 +5,7 @@
 // No core, network, local profiles or administrator permissions are needed.
 #include "include/ui/widget/IrisRowCard.hpp"
 #include "include/ui/widget/IrisUrlTestPanel.hpp"
+#include "include/ui/app/IrisReleaseCheck.hpp"
 #include "include/database/SettingsSchema.h"
 #include <QApplication>
 #include <QListView>
@@ -65,7 +66,7 @@ int main(int argc, char **argv) {
     Configs::SettingsValues defaults;
     Configs::SettingsValues changed;
     for (const auto name : {QStringLiteral("iris_auto_tun"), QStringLiteral("iris_show_connections"),
-                            QStringLiteral("iris_show_traffic")}) {
+                            QStringLiteral("iris_show_traffic"), QStringLiteral("iris_include_prereleases")}) {
         const auto *key = schema::Find(name);
         assert(key && key->scope == schema::Scope::Host && key->effects == schema::NoEffect);
         assert(schema::Serialize(defaults, *key) == "true");
@@ -98,6 +99,31 @@ int main(int argc, char **argv) {
     auto openHeight = panel.minimumSizeHint().height();
     collapse->click();
     assert(panel.minimumSizeHint().height() < openHeight);
+    using namespace IrisReleaseCheck;
+    const auto current = parse("1.4.5-iris.2");
+    assert(current && parse("1.4.5-iris.10") > current && parse("1.4.5-iris.2-beta.5") < current);
+    assert(parse("1.4.6-beta.1") > current && parse("1.4.6-rc.1") > parse("1.4.6-beta.9"));
+    assert(!parse("1.4.6-iris.99999999999999") && !parse("../1.4.6"));
+    const auto makeRelease = [](const QString &tag, const QString &suffix, bool pre, bool draft = false, bool foreign = false) {
+        const auto name = QStringLiteral("Throne-Iris-") + tag + suffix;
+        const auto host = foreign ? QStringLiteral("https://github.com/throneproj/Throne/releases") : web;
+        return QJsonObject{{"tag_name", tag}, {"draft", draft}, {"prerelease", pre}, {"body", "notes"},
+            {"assets", QJsonArray{QJsonObject{{"name", name}, {"state", "uploaded"}, {"size", 10},
+                {"browser_download_url", host + "/download/" + tag + "/" + name}}}}};
+    };
+    QStringList windows{QStringLiteral("-Windows-Setup.exe")};
+    const QJsonArray releases{
+        makeRelease("1.4.5-iris.3", windows.first(), false),
+        makeRelease("1.6.0-beta.1", "-linux-x86_64-debian13.tar.gz", true),
+        makeRelease("1.7.0", windows.first(), false, true),
+        makeRelease("1.8.0", windows.first(), false, false, true),
+        makeRelease("1.4.6-beta.1", windows.first(), true),
+        makeRelease("1.4.5-iris.10", windows.first(), true),
+        makeRelease("1.4.5-iris.1", windows.first(), true)};
+    assert(select(releases, *current, true, windows)->tag == "1.4.6-beta.1");
+    assert(select(releases, *current, false, windows)->tag == "1.4.5-iris.3");
+    assert(!select(releases, *parse("1.4.6"), true, windows));
+    std::puts("Iris update selection: versions, prereleases, architecture, drafts and trusted asset URLs passed");
     std::puts("Iris URL test summary, stale/duplicate protection, group safety and collapse passed");
     std::puts("Iris cards, shared selection, expandable rows and settings round-trip passed");
 }

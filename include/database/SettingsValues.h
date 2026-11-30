@@ -36,6 +36,7 @@ namespace Configs {
         bool disable_tray = false;
         bool iris_rudef_enabled = false;
         bool iris_auto_tun = true;
+        bool iris_include_prereleases = true;
         bool iris_show_connections = true;
         bool iris_show_traffic = true;
         int test_concurrent = 10;

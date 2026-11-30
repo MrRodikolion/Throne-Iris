@@ -481,6 +481,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     autoTun->setToolTip(tr("Turns TUN on for a connection started with the main button and off when that connection ends. Manual TUN is left alone."));
     addIrisOption(tr("Show connections on Home"), &Configs::SettingsValues::iris_show_connections);
     addIrisOption(tr("Show traffic graph on Home"), &Configs::SettingsValues::iris_show_traffic);
+    addIrisOption(tr("Include beta and pre-release updates"), &Configs::SettingsValues::iris_include_prereleases);
+    auto *irisUpdate = new QToolButton(irisCard);
+    irisUpdate->setObjectName("irisTableAction");
+    irisUpdate->setDefaultAction(ui->actionCheck_For_Update);
+    irisOptions->addWidget(irisUpdate, 0, Qt::AlignLeft);
     irisLayout->addWidget(irisCard);
     irisLayout->addStretch();
 
@@ -779,7 +784,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         m_autoSelectorDialog->raise();
         m_autoSelectorDialog->activateWindow();
     });
-    connect(ui->actionCheck_For_Update, &QAction::triggered, this, [=,this] { runOnNewThread([=,this] { CheckUpdate(); }); });
+    connect(ui->actionCheck_For_Update, &QAction::triggered, this, [this] {
+        const bool pre = Configs::dataManager->settingsRepo->iris_include_prereleases;
+        runOnNewThread([this, pre] { CheckUpdate(pre); });
+    });
     connect(ui->actionAbout, &QAction::triggered, this, [=, this] {
         USE_DIALOG(DialogAbout)
     });
@@ -799,11 +807,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
             }
         });
     });
-    if (!QFile::exists(QApplication::applicationDirPath() + "/updater") && !QFile::exists(QApplication::applicationDirPath() + "/updater.exe"))
-    {
-        ui->actionCheck_For_Update->setDisabled(true);
-    }
-
     setupConnectionList();
     const int previousStatsTab = Configs::dataManager->settingsRepo->stats_tab;
     ui->stats_widget->setCurrentIndex(previousStatsTab == ui->stats_widget->indexOf(ui->runtime_tab)

@@ -553,7 +553,7 @@ private:
     QHash<int, QString> m_scannerNames;
     bool m_scannerPanelShown = false;
 
-    void CheckUpdate();
+    void CheckUpdate(bool includePre);
 
     void OpenDashboard();
 

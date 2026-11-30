@@ -254,7 +254,7 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     ui->speedtest_mode->setCurrentIndex(speedTestMode >= 0 && speedTestMode < ui->speedtest_mode->count() ? speedTestMode : 0);
     ui->test_timeout->setText(Int2String(snapshot_.speed_test_timeout_ms));
     ui->simple_down_url->setText(snapshot_.simple_dl_url);
-    ui->allow_beta->setChecked(snapshot_.allow_beta_update);
+    ui->allow_beta->hide(); // Release channels are configured on the Iris page.
     ui->disable_mixed_inbound->setChecked(snapshot_.disable_mixed_inbound);
     S_LOAD_BOOL(inbound_auth)
     S_LOAD_STRING(inbound_user)
@@ -607,7 +607,6 @@ void DialogBasicSettings::accept() {
     proposed.simple_dl_url = ui->simple_down_url->text().trimmed();
     proposed.url_test_timeout_ms = ui->url_timeout->text().trimmed().toInt();
     proposed.speed_test_timeout_ms = ui->test_timeout->text().trimmed().toInt();
-    proposed.allow_beta_update = ui->allow_beta->isChecked();
     proposed.disable_mixed_inbound = ui->disable_mixed_inbound->isChecked();
     proposed.reset_proxy_on_disable_sp = ui->reset_proxy_on_disable_sp->isChecked();
     S_SAVE_BOOL(inbound_auth)

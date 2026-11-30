@@ -11,10 +11,9 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
-#include <QRegularExpression>
 #include <QThread>
 #include <QUrl>
-#include <array>
+#include <mutex>
 #include <optional>
 
 #include "include/api/RPC.h"
@@ -34,12 +33,13 @@
 #include "include/global/LocalNetwork.hpp"
 #include "include/global/Logger.hpp"
 #include "include/scanner/ScanManager.h"
-#include "include/sys/HostPresence.hpp"
 #include "include/sys/KillSwitch.hpp"
 #include "include/sys/SystemProxy.hpp"
 #include "include/ui/mainWindow/MainWindowInternal.h"
 
 #include "include/ui/app/dialog_update.h"
+#include "include/ui/app/IrisReleaseCheck.hpp"
+#include <QJsonDocument>
 #include "include/ui/group/dialog_manage_groups.h"
 #include "include/ui/setting/dialog_basic_settings.h"
 #include "include/ui/setting/dialog_integration.h"
@@ -55,7 +55,6 @@
 #include "3rdparty/WinCommander.hpp"
 #include "include/sys/CoreElevation.hpp"
 #include "include/sys/windows/guihelper.h"
-#include "include/sys/windows/WinVersion.h"
 #endif
 
 void MainWindow::on_menu_basic_settings_triggered() {
@@ -273,64 +272,6 @@ void MainWindow::confirm_disable_kill_switch() {
 
 namespace {
 
-// [major, minor, patch, stage, number]; alpha, beta and rc are stages 1-3, so they rank below the release itself.
-using Version = std::array<int, 5>;
-constexpr int kReleaseStage = 4;
-
-std::optional<Version> parseVersion(const QString &text) {
-    static const QRegularExpression pattern(QStringLiteral(R"(^v?(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.?(\d*))?$)"));
-    const auto match = pattern.match(text.trimmed());
-    if (!match.hasMatch()) return std::nullopt;
-    const auto stage = match.captured(4);
-    const int stageRank = stage.isEmpty() ? kReleaseStage
-                        : stage == QLatin1String("alpha") ? 1
-                        : stage == QLatin1String("beta") ? 2 : 3;
-    return Version{match.captured(1).toInt(), match.captured(2).toInt(), match.captured(3).toInt(), stageRank,
-                   match.captured(5).toInt()};
-}
-
-bool isNewer(const QString &version) {
-    if (QString(NKR_VERSION).isEmpty()) return false;
-    const auto current = parseVersion(NKR_VERSION);
-    const auto offered = parseVersion(version);
-    if (!current || !offered) {
-        MW_show_log("Version strings seem to be invalid " + QString(NKR_VERSION) + " and " + version);
-        return false;
-    }
-    return *offered > *current;
-}
-
-// Sections after the running version up to the offered one; a stable release's own section covers its pre-releases.
-QString releaseNotes(const QString &changelog, const QString &target) {
-    const auto current = parseVersion(NKR_VERSION);
-    const auto offered = parseVersion(target);
-    if (!current || !offered) return {};
-    const bool withPreReleases = offered->at(3) != kReleaseStage;
-
-    QStringList sections;
-    QString heading;
-    QStringList body;
-    const auto flush = [&] {
-        const auto version = parseVersion(heading);
-        const auto text = body.join('\n').trimmed();
-        if (!version || text.isEmpty() || *version <= *current || *version > *offered) return;
-        if (version->at(3) != kReleaseStage && !withPreReleases) return;
-        sections << QStringLiteral("#### ") + heading + QStringLiteral("\n\n") + text;
-    };
-    for (auto line : changelog.split('\n')) {
-        if (line.endsWith('\r')) line.chop(1);
-        if (line.startsWith(QLatin1String("#### "))) {
-            flush();
-            heading = line.mid(5).trimmed();
-            body.clear();
-        } else {
-            body << line;
-        }
-    }
-    flush();
-    return sections.join(QStringLiteral("\n\n"));
-}
-
 constexpr auto dashboardDownloadURL = "https://github.com/SagerNet/sing-box-dashboard/archive/refs/heads/gh-pages.zip";
 
 } // namespace
@@ -398,129 +339,60 @@ void MainWindow::OpenDashboard() {
     });
 }
 
-void MainWindow::CheckUpdate() {
-    QString search;
-#ifdef Q_OS_WIN
-#  ifdef Q_PROCESSOR_ARM_64
-    search = "windows-arm64";
-#  else
-#    ifdef Q_OS_WIN64
-        if (WinVersion::IsBuildNumGreaterOrEqual(BuildNumber::Windows_10_1809))
-            search = "windows64";
-        else
-	        search = "windowslegacy64";
-#    else
-	    search = "windows32";
-#    endif
-#  endif
-#endif
-#ifdef Q_OS_LINUX
-#  ifdef Q_PROCESSOR_X86_64
-    search = "linux-amd64";
-#  else
-    search = "linux-arm64";
-#  endif
-#endif
-#ifdef Q_OS_MACOS
-#  ifdef Q_PROCESSOR_X86_64
-	search = "macos-amd64";
-#  else
-	search = "macos-arm64";
-#  endif
-#endif
-    if (search.isEmpty()) {
-        runOnUiThread([=,this] {
-            MessageBoxWarning(QObject::tr("Update"), QObject::tr("Not official support platform"));
+void MainWindow::CheckUpdate(bool includePre) {
+    std::unique_lock guard(mu_download_update, std::try_to_lock);
+    if (!guard.owns_lock()) return;
+    const auto current = IrisReleaseCheck::parse(QStringLiteral(NKR_VERSION));
+    if (!current) {
+        runOnUiThread([this] {
+            const auto open = QMessageBox::question(this, tr("Iris updates"),
+                tr("This build has no release version. Open the Iris releases page instead?"));
+            if (open == QMessageBox::Yes) QDesktopServices::openUrl(QUrl(IrisReleaseCheck::web));
         });
         return;
     }
 
-    // Releases carry no checksum or signature, so TLS is all that vouches for the download URL and the archive.
+    QStringList assets;
+#if defined(Q_OS_WIN) && (defined(Q_PROCESSOR_X86) || defined(Q_PROCESSOR_ARM_64))
+    // Iris Setup picks the matching Windows build and preserves the separate Iris data directory.
+    assets << QStringLiteral("-Windows-Setup.exe") << QStringLiteral("-windows-universal-installer.exe");
+#elif defined(Q_OS_LINUX) && defined(Q_PROCESSOR_X86_64)
+    assets << QStringLiteral("-linux-x86_64-debian13.tar.gz") << QStringLiteral("-linux-amd64.zip");
+#elif defined(Q_OS_LINUX) && defined(Q_PROCESSOR_ARM_64)
+    assets << QStringLiteral("-linux-arm64-debian13.tar.gz") << QStringLiteral("-linux-arm64.zip");
+#elif defined(Q_OS_MACOS) && defined(Q_PROCESSOR_ARM_64)
+    assets << QStringLiteral("-macos-arm64.zip");
+#elif defined(Q_OS_MACOS) && defined(Q_PROCESSOR_X86_64)
+    assets << QStringLiteral("-macos-amd64.zip");
+#endif
     HttpGetOptions options;
     options.strictTls = true;
-    auto resp = NetworkRequestHelper::HttpGet("https://api.github.com/repos/throneproj/Throne/releases", options);
-    if (!resp.error.isEmpty()) {
-        runOnUiThread([=,this] {
-            MessageBoxWarning(QObject::tr("Update"), QObject::tr("Requesting update error: %1").arg(resp.error + "\n" + resp.data));
-        });
-        return;
-    }
-
-    QString release_tag, release_download_url, release_url;
-    bool pre_release = false;
-    QJsonArray array = QString2QJsonArray(resp.data);
-    for (const QJsonValue value : array) {
-        QJsonObject release = value.toObject();
-        if (release["prerelease"].toBool() && !Configs::dataManager->settingsRepo->allow_beta_update) continue;
-        for (const QJsonValue asset : release["assets"].toArray()) {
-            if (asset["name"].toString().contains(search) && asset["name"].toString().section('.', -1) == QString("zip")) {
-                pre_release = release["prerelease"].toBool();
-                release_url = release["html_url"].toString();
-                release_tag = release["tag_name"].toString();
-                release_download_url = asset["browser_download_url"].toString();
-                break;
-            }
+    options.maxBytes = 16 * 1024 * 1024;
+    options.headers = {{"Accept", "application/vnd.github+json"}};
+    std::optional<IrisReleaseCheck::Release> best;
+    for (int page = 1; !assets.isEmpty(); ++page) {
+        const auto resp = NetworkRequestHelper::HttpGet(
+            IrisReleaseCheck::api + QStringLiteral("?per_page=100&page=%1").arg(page), options);
+        const auto json = QJsonDocument::fromJson(resp.data);
+        if (!resp.error.isEmpty() || !json.isArray()) {
+            const auto why = !resp.error.isEmpty() ? resp.error : tr("Invalid GitHub response.");
+            runOnUiThread([this, why] { MessageBoxWarning(tr("Iris updates"), why); });
+            return;
         }
-        if (!release_download_url.isEmpty()) break;
+        const auto rows = json.array();
+        const auto available = IrisReleaseCheck::select(rows, best ? best->version : *current, includePre, assets);
+        if (available) best = available;
+        if (rows.size() < 100) break;
     }
-
-    if (release_download_url.isEmpty() || !isNewer(release_tag)) {
-        runOnUiThread([=,this] {
-            MessageBoxInfo(QObject::tr("Update"), QObject::tr("No update"));
-        });
+    if (!best) {
+        runOnUiThread([this] { MessageBoxInfo(tr("Iris updates"), tr("No newer Iris release for this platform.")); });
         return;
     }
 
-    options.headers = {{"Accept", "application/vnd.github.raw+json"}};
-    const auto changelog = NetworkRequestHelper::HttpGet(
-        QStringLiteral("https://api.github.com/repos/throneproj/Throne/contents/CHANGELOG.md?ref=") +
-            QString::fromLatin1(QUrl::toPercentEncoding(release_tag)), options);
-    const auto notes = changelog.error.isEmpty() ? releaseNotes(QString::fromUtf8(changelog.data), release_tag) : QString();
-
-    runOnUiThread([=,this] {
-        const auto headless = Sys::HostPresence::OtherHeadless();
-        const bool headlessSameInstall = headless && Sys::HostPresence::SameInstall(*headless, QCoreApplication::applicationDirPath());
-        bool allow_updater = !Configs::dataManager->settingsRepo->flag_use_appdata;
-#ifdef Q_OS_WIN
-        // The elevated helper installs into a folder this Throne cannot write.
-        if (!Sys::CoreElevation::InstallDirWritable() && Sys::CoreElevation::CanGrant()) allow_updater = true;
-#endif
-        allow_updater = allow_updater && !headlessSameInstall;
-        const auto notice = headlessSameInstall
-            ? tr("Update is unavailable while a background Throne (PID %1) runs from this installation; stop it first.").arg(headless->pid)
-            : QString();
-        auto *dialog = new DialogUpdate(release_tag, pre_release, notes, QUrl(release_url), allow_updater, notice, this);
+    runOnUiThread([this, release = *best] {
+        auto *dialog = new DialogUpdate(release.tag, release.pre, release.notes, release.page, release.download,
+            tr("Download the Iris package, then close Iris and install it. It will not install automatically."), this);
         dialog->setAttribute(Qt::WA_DeleteOnClose);
-        connect(dialog, &DialogUpdate::updateRequested, this, [=,this] {
-            runOnNewThread([=,this] {
-                if (!mu_download_update.tryLock()) {
-                    runOnUiThread([=,this](){
-                        MessageBoxWarning(tr("Cannot start"), tr("Last download request has not finished yet"));
-                    });
-                    return;
-                }
-                QString errors;
-                if (!release_download_url.isEmpty()) {
-                    auto res = NetworkRequestHelper::DownloadAsset(release_download_url, "Throne.zip", false, true);
-                    if (!res.isEmpty()) {
-                        errors += res;
-                    }
-                }
-                mu_download_update.unlock();
-                runOnUiThread([=,this] {
-                    if (errors.isEmpty()) {
-                        auto q = QMessageBox::question(nullptr, QObject::tr("Update"),
-                                                       QObject::tr("Update is ready, restart to install?"));
-                        if (q == QMessageBox::StandardButton::Yes) {
-                            this->exit_reason = ExitReason::RunUpdater;
-                            on_menu_exit_triggered();
-                        }
-                    } else {
-                        MessageBoxWarning(tr("Failed to download update assets"), errors);
-                    }
-                });
-            });
-        });
         dialog->open();
     });
 }
