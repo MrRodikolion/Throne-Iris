@@ -203,6 +203,22 @@ namespace Configs {
             }
 
             auto neededOutbounds = routeChain->get_used_outbounds();
+            if (ctx.policy.fullRouting) {
+                auto &pins = preReqs.routing.irisRoutes;
+                ctx.error = IrisServerRoutes::decode(settings.iris_server_routes, pins);
+                if (!ctx.error.isEmpty()) return;
+                if (!pins.isEmpty() && routeChain->isRaw && routeChain->preventModifications) {
+                    ctx.error = QObject::tr("Read-only raw routing cannot apply Iris server rules."); return;
+                }
+                for (const auto &pin : pins) {
+                    const auto target = getProfile(pin.profile);
+                    if (!target || !target->outbound || target->type == "autoselector") {
+                        ctx.error = QObject::tr("Iris rule “%1”: server #%2 is missing or is not a fixed server.").arg(pin.name).arg(pin.profile);
+                        return;
+                    }
+                    if (pin.profile != ctx.ent->id && !neededOutbounds->contains(pin.profile)) neededOutbounds->append(pin.profile);
+                }
+            }
             auto neededRuleSets = routeChain->get_used_rule_sets();
             preReqs.routing.outboundMap[-1] = tags::proxy;
             preReqs.routing.outboundMap[-2] = tags::direct;

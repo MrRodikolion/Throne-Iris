@@ -1,4 +1,5 @@
 #include "include/ui/mainwindow.h"
+#include "include/ui/widget/IrisServerRoutesPage.hpp"
 
 #include "include/ui/mainWindow/MainWindowInternal.h"
 #include "include/engine/EngineHost.h"
@@ -493,12 +494,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     pages->addWidget(sourcesPage);
     pages->addWidget(settingsPage);
     pages->addWidget(irisPage);
+    pages->addWidget(new IrisServerRoutesPage([this]{connection()->applyPendingRestart();}, pages));
     auto *navigation = new QTabBar(ui->centralwidget);
     navigation->setObjectName("irisNavigation");
     navigation->setAccessibleName(tr("Main navigation"));
     navigation->setDrawBase(false);
     navigation->setExpanding(true);
-    navigation->setUsesScrollButtons(false);
+    navigation->setUsesScrollButtons(true);
     navigation->setElideMode(Qt::ElideNone);
     navigation->setMinimumHeight(40);
     navigation->setFixedHeight(40);
@@ -506,7 +508,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     navigation->addTab(tr("Subscriptions"));
     navigation->addTab(tr("Settings"));
     navigation->addTab(tr("Iris"));
-    navigation->setFixedWidth(600);
+    navigation->addTab(tr("Server routes"));
+    navigation->setMinimumWidth(0);
+    navigation->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     auto *chooseSource = new QToolButton(this);
     chooseSource->setObjectName("irisTableAction");
     chooseSource->setText(tr("Subscriptions"));

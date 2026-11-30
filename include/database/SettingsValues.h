@@ -35,6 +35,7 @@ namespace Configs {
         int url_test_timeout_ms = 3000;
         bool disable_tray = false;
         bool iris_rudef_enabled = false;
+        QString iris_server_routes;
         bool iris_auto_tun = true;
         bool iris_include_prereleases = true;
         bool iris_show_connections = true;

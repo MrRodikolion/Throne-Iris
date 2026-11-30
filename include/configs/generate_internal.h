@@ -1,4 +1,5 @@
 #pragma once
+#include "include/configs/IrisServerRoutes.h"
 
 #include <QHash>
 #include <QJsonArray>
@@ -92,6 +93,7 @@ namespace Configs {
         };
 
         struct RoutingDeps {
+            QList<IrisServerRoutes::Entry> irisRoutes;
             QStringList neededRuleSets;
             std::map<int, QString> outboundMap;
             struct RouteOutboundGroup {

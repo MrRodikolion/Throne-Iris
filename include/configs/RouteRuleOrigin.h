@@ -21,6 +21,7 @@ namespace Configs
         TunnelGate,
         BlockFinal,
         IrisRuDef,
+        IrisServer,
     };
 
     // profileRule indexes RouteProfile::Rules, or a raw profile's rules array; name is the rule's name, or the aux tag for EndpointGate.

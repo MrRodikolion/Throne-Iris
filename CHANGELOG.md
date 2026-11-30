@@ -1,3 +1,9 @@
+#### 1.4.5-iris.3
+
+* Click a profile's latency badge to retest just that server without reconnecting.
+* Desktop Server routes: select applications, domains or IP networks and pin matching traffic to a fixed profile, independently of the active server.
+* Active sessions reconnect when applying a route change. Existing explicit routes and safety rules take priority; the Iris routes come before rudef.
+
 #### 1.4.5-iris.2
 
 * Desktop: profile and connection cards, a dedicated subscriptions page and more compact tile headings.

@@ -516,6 +516,14 @@ namespace Configs {
             if (!routeChain->isRaw && defOut == blockID) {
                 append(QJsonObject{{"action", "reject"}}, Kind::BlockFinal);
             }
+            for (const auto &pin : routeDeps.irisRoutes) {
+                const auto it = routeDeps.outboundMap.find(pin.profile);
+                const QString tag = pin.profile == ctx.ent->id ? tags::proxy : it == routeDeps.outboundMap.end() ? QString{} : it->second;
+                if (tag.isEmpty()) {
+                    ctx.error = QObject::tr("Iris rule “%1” has no outbound.").arg(pin.name); return;
+                }
+                for (auto rule : IrisServerRoutes::compile(pin, tag)) append(rule, Kind::IrisServer, pin.name);
+            }
             // Existing explicit rules, rejects and strict tunnel gates keep their priority.
             appendIfSet(IrisRuDef::Rule(settings.iris_rudef_enabled && ctx.policy.fullRouting &&
                                        !routeChain->isRaw && !ctx.l3Bridge && defOut != blockID &&
@@ -530,6 +538,8 @@ namespace Configs {
             } else {
                 route["final"] = finalTag;
             }
+            if (std::any_of(routeDeps.irisRoutes.cbegin(), routeDeps.irisRoutes.cend(), [](const auto &r){return !r.apps.isEmpty();}))
+                route["find_process"] = true;
             if (settings.enable_stats && !route.contains("find_process"))  route["find_process"] = true;
             if (!route.contains("default_domain_resolver"))
                 route["default_domain_resolver"] = directDomainResolver();

@@ -171,6 +171,9 @@ namespace Configs {
             }
             if (custom->type == Custom::CustomFullConfig)
             {
+                if (!dataManager->settingsRepo->iris_server_routes.isEmpty()) {
+                    res->error = QObject::tr("A full custom configuration cannot enforce Iris server rules."); return res;
+                }
                 res->coreConfig = custom->Build().object;
                 // macOS points the system DNS at the TUN address once the core starts; a custom config
                 // brings its own tun inbound, so read the address from there like the generated one.
