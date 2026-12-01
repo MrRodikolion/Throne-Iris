@@ -369,14 +369,29 @@ void MainWindow::CheckUpdate(bool includePre) {
     options.strictTls = true;
     options.maxBytes = 16 * 1024 * 1024;
     options.headers = {{"Accept", "application/vnd.github+json"}};
+    // Identify the updater independently of the user-configured global request header.
+    options.userAgent = QStringLiteral("Throne-Iris/") + QStringLiteral(NKR_VERSION);
     std::optional<IrisReleaseCheck::Release> best;
     for (int page = 1; !assets.isEmpty(); ++page) {
         const auto resp = NetworkRequestHelper::HttpGet(
             IrisReleaseCheck::api + QStringLiteral("?per_page=100&page=%1").arg(page), options);
         const auto json = QJsonDocument::fromJson(resp.data);
-        if (!resp.error.isEmpty() || !json.isArray()) {
-            const auto why = !resp.error.isEmpty() ? resp.error : tr("Invalid GitHub response.");
-            runOnUiThread([this, why] { MessageBoxWarning(tr("Iris updates"), why); });
+        if (!resp.error.isEmpty() || resp.status != 200 || !json.isArray()) {
+            const auto kind = IrisReleaseCheck::classifyFailure(resp.status,
+                NetworkRequestHelper::GetHeader(resp.header, QStringLiteral("X-RateLimit-Remaining")),
+                NetworkRequestHelper::GetHeader(resp.header, QStringLiteral("Retry-After")),
+                json.object().value(QLatin1String("message")).toString());
+            const QString why = kind == IrisReleaseCheck::Failure::RateLimited
+                ? tr("GitHub is limiting update requests. Wait before trying again.")
+                : kind == IrisReleaseCheck::Failure::Forbidden
+                    ? tr("The release API denied this request (HTTP 403).")
+                    : !resp.error.isEmpty() ? resp.error : tr("Invalid GitHub response.");
+            runOnUiThread([this, why] {
+                const auto open = QMessageBox::question(this, tr("Iris updates"),
+                    why + QStringLiteral("\n\n") + tr("Open the official Iris releases page instead?"),
+                    QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+                if (open == QMessageBox::Yes) QDesktopServices::openUrl(QUrl(IrisReleaseCheck::web));
+            });
             return;
         }
         const auto rows = json.array();

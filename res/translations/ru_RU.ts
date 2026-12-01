@@ -10130,6 +10130,18 @@ Error: %2</source>
         <source>Back to settings</source>
         <translation>Назад к настройкам</translation>
     </message>
+    <message>
+        <source>GitHub is limiting update requests. Wait before trying again.</source>
+        <translation>GitHub ограничил запросы на обновление. Попробуйте позже.</translation>
+    </message>
+    <message>
+        <source>The release API denied this request (HTTP 403).</source>
+        <translation>Сервис релизов отклонил запрос (HTTP 403).</translation>
+    </message>
+    <message>
+        <source>Open the official Iris releases page instead?</source>
+        <translation>Открыть официальную страницу релизов Iris?</translation>
+    </message>
 </context>
 <context>
     <name>OtpItem</name>

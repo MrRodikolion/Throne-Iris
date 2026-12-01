@@ -162,6 +162,13 @@ int main(int argc, char **argv) {
     collapse->click();
     assert(panel.minimumSizeHint().height() < openHeight);
     using namespace IrisReleaseCheck;
+    assert(classifyFailure(403, "0", {}, {}) == Failure::RateLimited);
+    assert(classifyFailure(403, "17", "60", {}) == Failure::RateLimited);
+    assert(classifyFailure(403, {}, {}, "You have exceeded a secondary rate limit.") == Failure::RateLimited);
+    assert(classifyFailure(429, {}, {}, {}) == Failure::RateLimited);
+    assert(classifyFailure(403, "17", {}, "Forbidden") == Failure::Forbidden);
+    assert(classifyFailure(500, {}, {}, {}) == Failure::Unavailable);
+    assert(classifyFailure(0, {}, {}, {}) == Failure::Unavailable);
     const auto current = parse("1.4.5-iris.2");
     assert(current && parse("1.4.5-iris.10") > current && parse("1.4.5-iris.2-beta.5") < current);
     assert(parse("1.4.6-beta.1") > current && parse("1.4.6-rc.1") > parse("1.4.6-beta.9"));

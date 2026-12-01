@@ -1,3 +1,8 @@
+#### 1.4.5-iris.8
+
+* Windows: distinguish GitHub update rate limits from other HTTP 403 denials and offer to open the official Iris releases page instead.
+* Keep the update request identity independent of the global User-Agent setting. Update source, proxy routing, prerelease selection and installer validation otherwise stay the same.
+
 #### 1.4.5-iris.7
 
 * Windows: redesigned the connection surface, compact service rows, profiles, subscriptions and server routes in Light, Dark and AMOLED.

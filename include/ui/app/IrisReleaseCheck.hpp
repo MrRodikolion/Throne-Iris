@@ -12,6 +12,19 @@ namespace IrisReleaseCheck {
     inline const auto api = QStringLiteral("https://api.github.com/repos/MrRodikolion/Throne-Iris/releases");
     inline const auto web = QStringLiteral("https://github.com/MrRodikolion/Throne-Iris/releases");
 
+    enum class Failure { RateLimited, Forbidden, Unavailable };
+
+    // GitHub uses 403 as well as 429 for rate limits. Without an explicit rate-limit signal,
+    // a 403 is only an access denial; it may come from GitHub, a proxy or a shared exit IP.
+    inline Failure classifyFailure(int status, const QString &remaining, const QString &retryAfter,
+                                   const QString &message) {
+        if (status == 429) return Failure::RateLimited;
+        if (status != 403) return Failure::Unavailable;
+        if (remaining.trimmed() == QLatin1String("0") || !retryAfter.trimmed().isEmpty() ||
+            message.contains(QLatin1String("rate limit"), Qt::CaseInsensitive)) return Failure::RateLimited;
+        return Failure::Forbidden;
+    }
+
     // A fork revision increments on the same upstream base. The final build of a revision
     // sorts after that revision's alpha, beta and RC builds.
     using Version = std::array<int, 6>;
