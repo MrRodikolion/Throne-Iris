@@ -263,8 +263,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     for (auto *layout : {ui->irisSourcesLayout, ui->irisProfileTableLayout}) {
         ui->irisProfilesLayout->removeItem(layout);
         layout->setParent(nullptr);
-        layout->setContentsMargins(9, 7, 9, 7);
-        layout->setSpacing(5);
+        layout->setContentsMargins(12, 10, 12, 10);
+        layout->setSpacing(8);
     }
     profileSidebar->setLayout(ui->irisSourcesLayout);
     profileTable->setLayout(ui->irisProfileTableLayout);
@@ -305,19 +305,14 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     dashboard->setObjectName("irisDashboard");
     dashboard->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     auto *dashboardLayout = new QBoxLayout(QBoxLayout::TopToBottom, dashboard);
-    dashboardLayout->setContentsMargins(12, 9, 12, 9);
+    dashboardLayout->setContentsMargins(14, 10, 14, 12);
     dashboardLayout->setSpacing(10);
     auto *entry = new QVBoxLayout;
     entry->setSpacing(3);
-    auto *eyebrow = new QLabel(tr("IRIS CONTROL"), dashboard);
-    eyebrow->setObjectName("irisEyebrow");
-    eyebrow->setAlignment(Qt::AlignHCenter);
     auto *title = new QLabel(tr("Connection"), dashboard);
     title->setObjectName("irisDashboardTitle");
-    title->setAlignment(Qt::AlignHCenter);
-    entry->addWidget(eyebrow);
     entry->addWidget(title);
-    entry->addSpacing(5);
+    entry->addSpacing(3);
     ui->toolButton_startstop->setParent(dashboard);
     ui->toolButton_startstop->setFixedSize(ui->toolButton_startstop->sizeHint());
     auto *connectRow = new QHBoxLayout;
@@ -345,13 +340,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
             connection()->applyPendingRestart();
         }
     });
-    connectRow->addStretch(1);
     connectRow->addWidget(ui->toolButton_startstop);
     connectRow->addWidget(ruDef);
     connectRow->addStretch(1);
     entry->addLayout(connectRow);
     dashboardLayout->addLayout(entry);
-    dashboardLayout->addWidget(new IrisLatencyPanel(dashboard), 0, Qt::AlignCenter);
+    dashboardLayout->addWidget(new IrisLatencyPanel(dashboard));
     leftLayout->addWidget(dashboard);
 
     leftLayout->addWidget(ui->splitter, 1);
@@ -367,10 +361,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     auto *settingsHeading = new QLabel(tr("Settings"), settingsHero);
     settingsHeading->setObjectName("irisDashboardTitle");
     settingsIntro->addWidget(settingsHeading);
-    auto *settingsHint = new QLabel(tr("Appearance, connection and tools in one place"), settingsHero);
-    settingsHint->setObjectName("irisSectionHint");
-    settingsHint->setWordWrap(true);
-    settingsIntro->addWidget(settingsHint);
     settingsLayout->addWidget(settingsHero);
     auto *settingsGrid = new IrisConnectionCard(settingsContent);
     auto *settingsCards = new QBoxLayout(QBoxLayout::TopToBottom, settingsGrid);
@@ -504,7 +494,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     chooseSource->setObjectName("irisTableAction");
     chooseSource->setText(tr("Subscriptions"));
     connect(chooseSource, &QToolButton::clicked, this, [navigation] { navigation->setCurrentIndex(1); });
-    ui->irisProfileTableHeader->insertWidget(1, chooseSource);
+    auto *profileActionsRow = new QHBoxLayout;
+    profileActionsRow->setSpacing(4);
+    ui->irisProfileTableLayout->insertLayout(1, profileActionsRow);
+    profileActionsRow->addWidget(chooseSource);
     auto *showSource = new QToolButton(profileSidebar);
     showSource->setObjectName("irisTableAction");
     showSource->setText(tr("Show profiles"));
@@ -542,9 +535,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     navigationRow->addStretch(1);
     navigationRow->addWidget(navigation, 20);
     navigationRow->addStretch(1);
+    auto *footerDivider = new QFrame(ui->centralwidget);
+    footerDivider->setObjectName("irisBottomDivider");
+    footerDivider->setFixedHeight(1);
+    ui->verticalLayout_3->addWidget(footerDivider);
     ui->verticalLayout_3->addLayout(navigationRow);
     ui->verticalLayout_3->setStretch(0, 1);
-    ui->verticalLayout_3->setStretch(1, 0);
 
     ui->stats_widget->setAutoFillBackground(false);
     for (auto *tabs : {ui->tabWidget, ui->stats_widget}) {
@@ -701,7 +697,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     quickSubscription->setToolButtonStyle(Qt::ToolButtonTextOnly);
     profileActions->insertWidget(1, quickSubscription);
     btnFilter->setObjectName("irisTableAction");
-    ui->irisProfileTableHeader->addWidget(btnFilter);
+    profileActionsRow->addWidget(btnFilter);
+    profileActionsRow->addStretch();
     ui->tabWidget->tabBar()->hide(); // Keep page IDs, group state and the original table model.
     ui->irisAddSource->setToolButtonStyle(Qt::ToolButtonTextOnly);
     ui->irisAddSource->setDefaultAction(ui->actionAdd_New_Group);

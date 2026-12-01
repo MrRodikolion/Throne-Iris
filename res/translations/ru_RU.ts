@@ -8253,6 +8253,18 @@ Close without saving?</source>
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Server routes</source>
+        <translation>Маршруты</translation>
+    </message>
+    <message>
+        <source>No active connections</source>
+        <translation>Нет активных соединений</translation>
+    </message>
+    <message>
+        <source>No connections match the filters</source>
+        <translation>Нет соединений по выбранным фильтрам</translation>
+    </message>
+    <message>
         <source>Changing the order will prevent you from restoring the order before sorting. Are you sure you want to change the order?</source>
         <translation>После изменения порядка восстановить порядок до сортировки будет невозможно. Вы уверены, что хотите изменить порядок?</translation>
     </message>
@@ -17563,6 +17575,90 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>No testable profiles in this group</source>
         <translation>В этой группе нет профилей для теста</translation>
+    </message>
+</context>
+
+<context>
+    <name>IrisServerRoutesPage</name>
+    <message>
+        <source>Server routes</source>
+        <translation>Маршруты</translation>
+    </message>
+    <message>
+        <source>No server rules yet. Add a rule to pin traffic to a server.</source>
+        <translation>Правил пока нет. Добавьте правило, чтобы направить трафик через выбранный сервер.</translation>
+    </message>
+    <message>
+        <source>Pin apps, domains or IPs to a server regardless of the main connection. Explicit routing rules and safety gates take priority, then this list (top to bottom), then rudef. Only traffic entering Throne is affected; use TUN for apps that ignore the system proxy. Changes reconnect an active session.</source>
+        <translation>Выберите отдельный сервер для приложений, доменов или IP. Сначала действуют явные правила и ограничения безопасности, затем этот список сверху вниз, потом rudef. Если приложение не использует системный прокси, включите TUN. При изменении правил активное соединение перезапустится.</translation>
+    </message>
+    <message>
+        <source>Add rule</source>
+        <translation>Добавить правило</translation>
+    </message>
+    <message>
+        <source>Edit</source>
+        <translation>Изменить</translation>
+    </message>
+    <message>
+        <source>Remove</source>
+        <translation>Удалить</translation>
+    </message>
+    <message>
+        <source>Move up</source>
+        <translation>Вверх</translation>
+    </message>
+    <message>
+        <source>Move down</source>
+        <translation>Вниз</translation>
+    </message>
+    <message>
+        <source>Missing server</source>
+        <translation>Сервер не найден</translation>
+    </message>
+    <message>
+        <source>Clear invalid rules</source>
+        <translation>Очистить повреждённые правила</translation>
+    </message>
+    <message>
+        <source>Discard the unreadable saved list?</source>
+        <translation>Удалить сохранённый список, который не удалось прочитать?</translation>
+    </message>
+    <message>
+        <source>Rules changed elsewhere. Review them and try again.</source>
+        <translation>Правила уже изменились в другом месте. Проверьте список и попробуйте снова.</translation>
+    </message>
+    <message>
+        <source>Server rule</source>
+        <translation>Правило маршрутизации</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Название</translation>
+    </message>
+    <message>
+        <source>Server</source>
+        <translation>Сервер</translation>
+    </message>
+    <message>
+        <source>Applications</source>
+        <translation>Приложения</translation>
+    </message>
+    <message>
+        <source>Domains + subdomains</source>
+        <translation>Домены и поддомены</translation>
+    </message>
+    <message>
+        <source>IP / CIDR</source>
+        <translation>IP / CIDR</translation>
+    </message>
+    <message>
+        <source>One entry per line. A match in any list uses this server.</source>
+        <translation>Одна запись на строку. Совпадение в любом списке направит трафик на этот сервер.</translation>
+    </message>
+    <message>
+        <source>Choose an existing fixed profile supported as a routing outbound.</source>
+        <translation>Выберите существующий фиксированный профиль, поддерживающий маршрутизацию.</translation>
     </message>
 </context>
 </TS>

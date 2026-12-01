@@ -473,6 +473,24 @@ void MainWindow::setupConnectionFilter()
     auto *chartTile = makeTile(QStringLiteral("irisTrafficTile"), tr("Traffic Graph"), graphOptionsButton);
     auto *connectionsTile = makeTile(QStringLiteral("irisConnectionsTile"), tr("Connections"), connectionButtons);
     connectionsTile->layout()->addWidget(ui->connections);
+    // This hint lives in the viewport: the tree and its live subscription remain visible.
+    auto *emptyLayout = new QVBoxLayout(ui->connections->viewport());
+    emptyLayout->setContentsMargins(12, 8, 12, 8);
+    auto *emptyConnections = new QLabel(ui->connections->viewport());
+    emptyConnections->setObjectName("irisEmptyConnections");
+    emptyConnections->setAttribute(Qt::WA_TransparentForMouseEvents);
+    emptyConnections->setAlignment(Qt::AlignCenter);
+    emptyConnections->setWordWrap(true);
+    emptyLayout->addWidget(emptyConnections);
+    const auto syncEmptyConnections = [this, emptyConnections] {
+        emptyConnections->setVisible(connectionsFilterModel->rowCount() == 0);
+        emptyConnections->setText(connectionsModel->rowCount() == 0
+            ? tr("No active connections") : tr("No connections match the filters"));
+    };
+    connect(connectionsFilterModel, &QAbstractItemModel::rowsInserted, emptyConnections, syncEmptyConnections);
+    connect(connectionsFilterModel, &QAbstractItemModel::rowsRemoved, emptyConnections, syncEmptyConnections);
+    connect(connectionsFilterModel, &QAbstractItemModel::modelReset, emptyConnections, syncEmptyConnections);
+    syncEmptyConnections();
     ui->connections->setMinimumHeight(82);
     area->tiles->addWidget(chartTile, 1);
     area->tiles->addWidget(connectionsTile, 1);

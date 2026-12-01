@@ -38,7 +38,7 @@ StartStopButton::StartStopButton(QWidget *parent) : QToolButton(parent) {
 }
 
 QSize StartStopButton::sizeHint() const {
-    return {238, 83};
+    return {qMax(238, fontMetrics().horizontalAdvance(tr("Disconnecting…")) + 94), qMax(68, fontMetrics().height() * 2 + 20)};
 }
 
 void StartStopButton::setState(State s) {
@@ -142,7 +142,7 @@ void StartStopButton::setLoopRunning(QPropertyAnimation *anim, bool running) {
 
 
 void StartStopButton::updateLoops() {
-    const bool spinning = m_state == State::Connecting || m_state == State::Disconnecting || m_state == State::Running;
+    const bool spinning = m_state == State::Connecting || m_state == State::Disconnecting;
     setLoopRunning(m_spinAnim, m_shown && spinning && style()->styleHint(QStyle::SH_Widget_Animate, nullptr, this));
 }
 
@@ -205,7 +205,7 @@ void StartStopButton::paintEvent(QPaintEvent *) {
     const auto accent = (!m_ringColor.isValid() || m_state == State::Disabled || m_state == State::Idle)
         ? palette().color(QPalette::Link) : m_ringColor;
     const QRectF body = QRectF(rect()).adjusted(2, 2, -2, -2);
-    const QPointF c(41, body.center().y());
+    const QPointF c(34, body.center().y());
 
     p.save();
     const qreal scale = 1.0 - 0.055 * m_press;
@@ -214,12 +214,22 @@ void StartStopButton::paintEvent(QPaintEvent *) {
     p.translate(-body.center());
 
     QPainterPath backdrop;
-    backdrop.addRoundedRect(body, 25, 25);
+    backdrop.addRoundedRect(body, 12, 12);
     QLinearGradient sheen(body.topLeft(), body.bottomRight());
     const bool highlighted = ready && underMouse() && isEnabled();
-    sheen.setColorAt(0.0, dark ? QColor(highlighted ? "#3C286B" : "#30234F") : QColor("#F4EDFF"));
-    sheen.setColorAt(0.52, dark ? QColor("#211932") : QColor("#EEE8FC"));
-    sheen.setColorAt(1.0, dark ? QColor("#152831") : QColor("#DAF5F1"));
+    const bool running = m_state == State::Running;
+    auto start = palette().color(QPalette::Button);
+    auto end = start;
+    if (ready) {
+        start = dark ? QColor(highlighted ? "#392950" : "#322545") : QColor(highlighted ? "#EDE4FC" : "#F4ECFD");
+        end = dark ? QColor("#211B2B") : QColor("#FAF7FE");
+        if (running) {
+            start = dark ? QColor("#1C3833") : QColor("#E4F5F0");
+            end = dark ? QColor("#1A2927") : QColor("#F4FBF9");
+        }
+    }
+    sheen.setColorAt(0.0, start);
+    sheen.setColorAt(1.0, end);
     p.fillPath(backdrop, sheen);
     QColor stroke = accent;
     stroke.setAlphaF(hasFocus() ? 0.95 : (ready ? 0.55 : 0.30));
@@ -232,7 +242,7 @@ void StartStopButton::paintEvent(QPaintEvent *) {
     QPainterPath iris;
     for (int i = 0; i <= 96; ++i) {
         const qreal a = i * 6.28318530718 / 96;
-        const qreal r = 25.0 + wave * std::cos(8 * a + phase) + 1.0 * std::sin(3 * a - phase);
+        const qreal r = 20.0 + wave * std::cos(8 * a + phase) + 1.0 * std::sin(3 * a - phase);
         const QPointF at(c.x() + r * std::cos(a), c.y() + r * std::sin(a));
         if (i == 0) iris.moveTo(at); else iris.lineTo(at);
     }
@@ -240,7 +250,7 @@ void StartStopButton::paintEvent(QPaintEvent *) {
     QLinearGradient irisGlow(c - QPointF(26, 26), c + QPointF(24, 26));
     irisGlow.setColorAt(0.0, QColor("#B893FF"));
     irisGlow.setColorAt(0.53, QColor("#795AFF"));
-    irisGlow.setColorAt(1.0, QColor(m_state == State::Running ? "#42D7B6" : "#469FCB"));
+    irisGlow.setColorAt(1.0, QColor(running ? "#42D7B6" : "#6262D8"));
     p.setOpacity(0.55 + 0.45 * m_dim);
     p.fillPath(iris, irisGlow);
     p.setOpacity(1.0);
@@ -264,22 +274,24 @@ void StartStopButton::paintEvent(QPaintEvent *) {
         p.setOpacity(1);
     }
 
-    const QRectF line(82, body.center().y()-22, body.width()-100, 22);
     QFont title = font();
     title.setBold(true);
     if (title.pointSizeF() > 0) title.setPointSizeF(title.pointSizeF()+2);
+    const int titleHeight = QFontMetrics(title).height();
+    const QRectF line(67, body.center().y() - (titleHeight + fontMetrics().height()) / 2.,
+                      body.width() - 86, titleHeight);
     p.setFont(title);
     p.setPen(textColor);
     p.drawText(line, Qt::AlignLeft|Qt::AlignVCenter, QFontMetrics(title).elidedText(actionLabel(), Qt::ElideRight, int(line.width())));
     auto hint = m_state == State::Running ? tr("Connected")
         : m_state == State::Connecting ? tr("Click to cancel")
         : m_state == State::Disconnecting ? tr("Closing the tunnel")
-        : m_state == State::Idle ? tr("Ready to connect") : tr("Select from the list below");
+        : m_state == State::Idle ? tr("Ready to connect") : tr("Select a profile to start");
     p.setFont(font());
     auto muted = textColor;
     muted.setAlphaF(0.72);
     p.setPen(muted);
-    p.drawText(line.translated(0,22), Qt::AlignLeft|Qt::AlignVCenter, QFontMetrics(font()).elidedText(hint, Qt::ElideRight, int(line.width())));
+    p.drawText(QRectF(line.x(), line.bottom(), line.width(), fontMetrics().height()), Qt::AlignLeft|Qt::AlignVCenter, QFontMetrics(font()).elidedText(hint, Qt::ElideRight, int(line.width())));
     p.restore();
     if (m_lock != Lock::Hidden) paintLock(p, contentsRect());
 }

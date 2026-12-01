@@ -46,9 +46,17 @@ public:
         p->save();
         p->setClipRect(o.rect);
         p->setRenderHint(QPainter::Antialiasing);
-        p->setPen(selected || focused || data.active ? o.palette.highlight().color() : o.palette.mid().color());
-        p->setBrush(selected ? o.palette.highlight() : o.palette.base());
-        p->drawRoundedRect(box, 10, 10);
+        const auto accent = o.palette.color(QPalette::Link);
+        const auto fill = selected ? o.palette.highlight().color() : o.palette.base().color();
+        const auto outline = focused || data.active ? accent : o.palette.mid().color();
+        p->setPen(QPen(outline, focused ? 1.6 : (selected || data.active) ? 1.0 : 0.65));
+        p->setBrush(fill);
+        p->drawRoundedRect(box, 7, 7);
+        if (selected || data.active) {
+            p->setPen(Qt::NoPen);
+            p->setBrush(accent);
+            p->drawRoundedRect(QRectF(box.left() + 1.5, box.top() + 9, 2.5, box.height() - 18), 1.25, 1.25);
+        }
 
         const auto foreground = selected ? o.palette.highlightedText().color() : o.palette.text().color();
         auto strong = o.font;
@@ -66,17 +74,18 @@ public:
                     p->fontMetrics().elidedText(data.title, Qt::ElideRight, width));
         p->setFont(o.font);
         if (!data.detail.isEmpty()) {
-            p->setPen(selected ? foreground : o.palette.color(QPalette::PlaceholderText));
+            p->setPen(muted(foreground, fill));
             p->drawText(QRect(left, box.top() + half, width, half - 2), Qt::AlignVCenter,
                         p->fontMetrics().elidedText(data.detail, Qt::ElideRight, width));
         }
         if (!badge.isEmpty()) {
-            auto tint = selected ? foreground : o.palette.highlight().color();
-            tint.setAlpha(selected ? 45 : 28);
-            p->setPen(data.badgeAction ? QPen(selected ? foreground : o.palette.highlight().color()) : QPen(Qt::NoPen));
-            p->setBrush(tint);
-            p->drawRoundedRect(badge, badge.height() / 2.0, badge.height() / 2.0);
-            p->setPen(foreground);
+            const auto badgeFill = data.badgeAction ? o.palette.button().color() : fill;
+            if (data.badgeAction) {
+                p->setPen(QPen(o.palette.mid().color(), 0.75));
+                p->setBrush(badgeFill);
+                p->drawRoundedRect(badge, 5, 5);
+            }
+            p->setPen(data.badgeAction ? accent : foreground);
             p->drawText(badge, Qt::AlignCenter,
                         p->fontMetrics().elidedText(data.badgeBusy ? QStringLiteral("…") : data.badge, Qt::ElideRight, badgeWidth - 12));
         }
@@ -84,6 +93,13 @@ public:
     }
 
 private:
+    static QColor muted(const QColor &ink, const QColor &paper) {
+        constexpr qreal strength = .83;
+        return QColor::fromRgbF(ink.redF() * strength + paper.redF() * (1 - strength),
+                                ink.greenF() * strength + paper.greenF() * (1 - strength),
+                                ink.blueF() * strength + paper.blueF() * (1 - strength));
+    }
+
     static QRect badgeRect(const QStyleOptionViewItem &option, const QString &text) {
         if (text.isEmpty()) return {};
         const auto box = option.rect.adjusted(4, 3, -4, -3);

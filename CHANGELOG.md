@@ -1,3 +1,9 @@
+#### 1.4.5-iris.6
+
+* Desktop: reorganized the Home screen and compacted the site response panel while retaining the animated Iris connection button.
+* Clearer profile selection and latency controls, with empty states for connections and server routes.
+* Updated the Light, Dark and AMOLED themes, and localized the server routes page in Russian. Routing behavior is unchanged.
+
 #### 1.4.5-iris.5
 
 * Server routes: select applications from an inline catalog searchable by name or executable, while keeping the manual executable picker and editable paths.

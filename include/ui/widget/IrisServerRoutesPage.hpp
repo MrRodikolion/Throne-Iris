@@ -7,6 +7,7 @@
 #include "include/ui/widget/IrisRowCard.hpp"
 #include "include/ui/widget/IrisAppPicker.hpp"
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -22,18 +23,24 @@
 #include <functional>
 
 class IrisServerRoutesPage final : public QWidget {
+    Q_DECLARE_TR_FUNCTIONS(IrisServerRoutesPage)
     using Entry = IrisServerRoutes::Entry;
     QListWidget *list;
+    QLabel *placeholder;
     QList<Entry> entries;
     QPushButton *reset;
     std::function<void()> restart;
     QString snapshot;
+    std::function<void()> updateButtons;
     void reload(){
         snapshot=Configs::dataManager->settingsRepo->iris_server_routes;
-        const auto err=IrisServerRoutes::decode(snapshot,entries); list->clear();
+        const auto err=IrisServerRoutes::decode(snapshot,entries);
+        list->clear();
         reset->setVisible(!err.isEmpty());
-        if(!err.isEmpty()){ entries.clear(); addPlaceholder(err); return; }
-        if(entries.isEmpty()){ addPlaceholder(tr("No server rules yet. Add a rule to pin traffic to a server.")); return; }
+        placeholder->setVisible(!err.isEmpty() || entries.isEmpty());
+        list->setVisible(err.isEmpty() && !entries.isEmpty());
+        if(!err.isEmpty()){ entries.clear(); addPlaceholder(err); if (updateButtons) updateButtons(); return; }
+        if(entries.isEmpty()){ addPlaceholder(tr("No server rules yet. Add a rule to pin traffic to a server.")); if (updateButtons) updateButtons(); return; }
         for(const auto &e:entries){
             const auto profile=Configs::dataManager->profilesRepo->GetProfile(e.profile);
             const auto server=profile && profile->outbound ? profile->outbound->DisplayTypeAndName() : tr("Missing server");
@@ -42,10 +49,10 @@ class IrisServerRoutesPage final : public QWidget {
             item->setData(Qt::UserRole, selectors);
             item->setToolTip(selectors);
         }
+        if (updateButtons) updateButtons();
     }
     void addPlaceholder(const QString &text) {
-        auto *item = new QListWidgetItem(text, list);
-        item->setFlags(Qt::NoItemFlags);
+        placeholder->setText(text);
     }
     void persist(const QList<Entry>&next,int row){
         if(snapshot!=Configs::dataManager->settingsRepo->iris_server_routes){
@@ -96,9 +103,11 @@ protected:
     void showEvent(QShowEvent*ev)override{QWidget::showEvent(ev);reload();}
 public:
     explicit IrisServerRoutesPage(std::function<void()> re,QWidget *parent=nullptr):QWidget(parent),restart(std::move(re)){
-        auto *layout=new QVBoxLayout(this);layout->setContentsMargins(20,16,20,16);
+        auto *layout=new QVBoxLayout(this);layout->setContentsMargins(22,16,22,14);
+        layout->setSpacing(12);
         auto *title=new QLabel(tr("Server routes"),this);title->setObjectName("irisDashboardTitle");layout->addWidget(title);
         auto *hint=new QLabel(tr("Pin apps, domains or IPs to a server regardless of the main connection. Explicit routing rules and safety gates take priority, then this list (top to bottom), then rudef. Only traffic entering Throne is affected; use TUN for apps that ignore the system proxy. Changes reconnect an active session."),this);
+        hint->setObjectName("irisSectionHint");
         hint->setWordWrap(true);layout->addWidget(hint);
         list = new QListWidget(this);
         list->setObjectName(QStringLiteral("irisServerRouteList"));
@@ -107,14 +116,40 @@ public:
         list->setItemDelegate(new IrisRowCard(list, [](const QModelIndex &index) {
             return IrisRowCard::Data{index.data().toString(), index.data(Qt::UserRole).toString(), {}, false};
         }));
+        list->setAccessibleName(tr("Server routes"));
         layout->addWidget(list,1);
+        placeholder = new QLabel(this);
+        placeholder->setWordWrap(true);
+        placeholder->setObjectName("irisSectionHint");
+        placeholder->setAlignment(Qt::AlignCenter);
+        layout->addWidget(placeholder, 1);
         auto *bar=new QHBoxLayout;layout->addLayout(bar);
         auto button=[&](const QString &s,auto fn){auto*b=new QPushButton(s,this);bar->addWidget(b);connect(b,&QPushButton::clicked,this,fn);return b;};
         reset=button(tr("Clear invalid rules"),[this]{if(QMessageBox::question(this,tr("Server routes"),tr("Discard the unreadable saved list?"))==QMessageBox::Yes)persist({},-1);});reset->hide();
-        button(tr("Add rule"),[this]{edit(-1);});
-        button(tr("Edit"),[this]{if(list->currentRow()>=0)edit(list->currentRow());});
-        button(tr("Remove"),[this]{int i=list->currentRow();if(i<0||i>=entries.size())return;auto next=entries;next.removeAt(i);persist(next,qMin(i,int(next.size())-1));});
-        for(auto n:{-1,1})button(n<0?tr("Move up"):tr("Move down"),[this,n]{int i=list->currentRow();if(i<0||i+n<0||i+n>=entries.size())return;auto next=entries;next.swapItemsAt(i,i+n);persist(next,i+n);});
+        auto *add = button(tr("Add rule"),[this]{edit(-1);});
+        add->setProperty("irisPrimary", true);
+        auto *editButton = button(tr("Edit"),[this]{if(list->currentRow()>=0)edit(list->currentRow());});
+        auto *remove = button(tr("Remove"),[this]{int i=list->currentRow();if(i<0||i>=entries.size())return;auto next=entries;next.removeAt(i);persist(next,qMin(i,int(next.size())-1));});
+        const auto move = [&](int n) {
+            return button(n<0?tr("Move up"):tr("Move down"),[this,n]{
+                int i=list->currentRow();if(i<0||i+n<0||i+n>=entries.size())return;
+                auto next=entries;next.swapItemsAt(i,i+n);persist(next,i+n);
+            });
+        };
+        auto *up = move(-1);
+        auto *down = move(1);
+        const auto syncActions = [this, add, editButton, remove, up, down] {
+            const int row = list->currentRow();
+            const bool selected = row >= 0 && row < list->count();
+            add->setEnabled(reset->isHidden());
+            editButton->setEnabled(selected);
+            remove->setEnabled(selected);
+            up->setEnabled(selected && row > 0);
+            down->setEnabled(selected && row + 1 < list->count());
+        };
+        updateButtons = syncActions;
+        connect(list, &QListWidget::currentRowChanged, this, syncActions);
+        syncActions();
         bar->addStretch();connect(list,&QListWidget::itemDoubleClicked,this,[this]{edit(list->currentRow());});
     }
 };

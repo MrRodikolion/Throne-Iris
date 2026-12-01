@@ -29,12 +29,10 @@ IrisLatencyPanel::IrisLatencyPanel(QWidget *parent)
     static_assert(targets.size() == TargetCount);
     setObjectName("irisLatencyPanel");
     setAccessibleName(tr("Site response times"));
-    setMinimumWidth(269);
-    setMaximumWidth(328);
     auto *grid = new QGridLayout(this);
-    grid->setContentsMargins(15, 8, 15, 9);
+    grid->setContentsMargins(12, 5, 12, 7);
     grid->setHorizontalSpacing(14);
-    grid->setVerticalSpacing(3);
+    grid->setVerticalSpacing(2);
     auto *title = new QLabel(tr("Site response times"), this);
     title->setObjectName("irisLatencyTitle");
     refresh_->setText(QStringLiteral("↻"));
@@ -44,6 +42,7 @@ IrisLatencyPanel::IrisLatencyPanel(QWidget *parent)
     refresh_->setAutoRaise(true);
     refresh_->setFixedSize(28, 24);
     subtitle_->setObjectName("irisLatencyHint");
+    subtitle_->setWordWrap(true);
     grid->addWidget(title, 0, 0);
     grid->addWidget(refresh_, 0, 1, Qt::AlignRight);
     for (std::size_t i = 0; i < targets.size(); ++i) {

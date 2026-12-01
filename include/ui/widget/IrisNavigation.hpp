@@ -27,14 +27,16 @@ class IrisNavigation final : public QWidget {
             const auto colors = palette();
             const bool active = isChecked();
             const bool hover = underMouse();
-            const auto face = active ? colors.color(QPalette::Highlight)
+            const bool pressed = isDown();
+            const auto accent = colors.color(QPalette::Link);
+            const auto face = active || pressed ? colors.color(QPalette::Highlight)
                                      : hover ? colors.color(QPalette::Button) : colors.color(QPalette::Base);
-            const auto ink = active ? colors.color(QPalette::HighlightedText) : colors.color(QPalette::ButtonText);
+            const auto ink = active ? accent : colors.color(QPalette::ButtonText);
             const int square = qMax(0, qMin(40, width() - 6));
             const QRectF tile((width() - square) / 2., 4, square, square);
             p.setBrush(face);
-            p.setPen(QPen(active || hasFocus() ? colors.color(QPalette::Highlight) : colors.color(QPalette::Mid), hasFocus() ? 2 : 1));
-            p.drawRoundedRect(tile, 10, 10);
+            p.setPen(QPen(active || hasFocus() ? accent : colors.color(QPalette::Mid), hasFocus() ? 2 : 1));
+            p.drawRoundedRect(tile, 8, 8);
             if (square >= 24) {
                 p.save();
                 p.translate(tile.center() - QPointF(12, 12));
@@ -47,7 +49,7 @@ class IrisNavigation final : public QWidget {
             auto captionFont = font();
             captionFont.setBold(active);
             p.setFont(captionFont);
-            p.setPen(colors.color(QPalette::WindowText));
+            p.setPen(active ? accent : colors.color(QPalette::WindowText));
             const QRect label(3, 47, qMax(0, width() - 6), 20);
             p.drawText(label, Qt::AlignCenter, p.fontMetrics().elidedText(text(), Qt::ElideRight, label.width()));
         }
