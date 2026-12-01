@@ -170,12 +170,12 @@ static const QMap<QString, ThemeColors> &customThemes() {
         };
 
         m["irisdark"] = {
-            .window = "#17171E", .windowText = "#F0EDF9",
-            .base = "#17171E", .alternateBase = "#17171E", .text = "#F0EDF9",
-            .button = "#22212C", .buttonText = "#F0EDF9", .brightText = "#F0EDF9",
-            .highlight = "#302642", .highlightedText = "#F0EDF9", .link = "#BFA9FF",
-            .tooltipBase = "#22212C", .tooltipText = "#F0EDF9",
-            .placeholder = "#B6AFC5", .disabledText = "#B6AFC5", .runningRow = "#302642",
+            .window = "#15141C", .windowText = "#F0EDF9",
+            .base = "#15141C", .alternateBase = "#15141C", .text = "#F0EDF9",
+            .button = "#211F2B", .buttonText = "#F0EDF9", .brightText = "#F0EDF9",
+            .highlight = "#322642", .highlightedText = "#F0EDF9", .link = "#BFA9FF",
+            .tooltipBase = "#211F2B", .tooltipText = "#F0EDF9",
+            .placeholder = "#B6AFC5", .disabledText = "#B6AFC5", .runningRow = "#322642",
         };
 
         m["irisamoled"] = {
@@ -431,23 +431,27 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
                 "QPushButton:focus, QLineEdit:focus, QComboBox:focus { border: 1px solid %2; }"
                 "QHeaderView::section { border: 0; border-bottom: 1px solid %1; padding: 6px; }"
                 "QTableView { background: palette(base); gridline-color: %1; }"
-                "QFrame#irisProfileSidebar, QFrame#irisProfileBody { border: 1px solid %1; border-radius: 12px; background: %3; }"
+                "QFrame#irisProfileSidebar, QFrame#irisProfileBody { border: 0; background: palette(window); }"
                 "QSplitter#irisProfilesSplit::handle { background: palette(window); width: 8px; }"
                 "QSplitter#irisProfilesSplit::handle:hover { background: %1; }"
-                "QListWidget#irisSourceList, QListView#irisProfileCards { border: 0; background: %3; }"
+                "QListWidget#irisSourceList, QListView#irisProfileCards, QListWidget#irisServerRouteList { border: 0; background: palette(window); }"
                 "QListWidget#irisSourceList::item { padding: 7px; }"
                 "QListWidget#irisSourceList::item:selected { background: palette(highlight); color: palette(highlighted-text); border-left: 2px solid %2; }"
                 "QLabel#irisProfilesTitle { font-size: 19px; font-weight: 700; }"
-                "QFrame#irisDashboard { border: 1px solid %1; border-radius: 12px; background: %3; }"
+                "QFrame#irisDashboard { border: 1px solid %1; border-radius: 14px; background: "
+                "qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 %3,stop:0.53 %3,stop:1 %4); }"
+                "QLabel#irisConnectionState { color: %2; font-size: 12px; font-weight: 650; }"
+                "QLabel#irisConnectionProfile { font-size: 19px; font-weight: 700; }"
                 "QFrame#irisSettingsHero { border: 0; background: transparent; }"
-                "QFrame#irisLatencyPanel { border: 0; border-radius: 8px; background: %4; }"
+                "QFrame#irisLatencyPanel { border: 0; background: palette(window); }"
+                "QFrame#irisServiceRow { border: 0; border-bottom: 1px solid %1; background: palette(window); }"
                 "QFrame#irisDashboard QLabel, QFrame#irisDashboard QCheckBox { background: transparent; border: 0; }"
                 "QCheckBox#irisRuDefSwitch { spacing: 5px; padding: 6px 3px; font-weight: 650; }"
                 "QCheckBox[irisOption=\"true\"] { spacing: 10px; padding: 3px 0; }"
                 "QCheckBox#irisRuDefSwitch::indicator, QCheckBox[irisOption=\"true\"]::indicator { width: 30px; height: 16px; image: url(:/icon/iris-rudef-off.png); }"
                 "QCheckBox#irisRuDefSwitch::indicator:checked, QCheckBox[irisOption=\"true\"]::indicator:checked { image: url(:/icon/iris-rudef-on.png); }"
-                "QLabel#irisDashboardTitle { font-size: 20px; font-weight: 700; }"
-                "QFrame#irisSettingsCard { border: 1px solid %1; border-radius: 12px; background: %3; }"
+                "QLabel#irisDashboardTitle { font-size: 22px; font-weight: 700; }"
+                "QFrame#irisSettingsCard, QFrame#irisAdvancedActions { border: 1px solid %1; border-radius: 12px; background: %3; }"
                 "QFrame#irisSettingsHero QLabel, QFrame#irisSettingsCard QLabel, QFrame#irisSettingsCard QCheckBox, QFrame#irisProfileSidebar QLabel, QFrame#irisProfileBody QLabel { border: 0; background: transparent; }"
                 "QFrame[irisMonitorTile=\"true\"] { border: 1px solid %1; border-radius: 12px; background: %3; }"
                 "QFrame[irisMonitorTile=\"true\"] QLabel { border: 0; background: transparent; }"

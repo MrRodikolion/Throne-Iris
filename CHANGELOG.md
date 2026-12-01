@@ -1,3 +1,9 @@
+#### 1.4.5-iris.7
+
+* Windows: redesigned the connection surface, compact service rows, profiles, subscriptions and server routes in Light, Dark and AMOLED.
+* Settings now has an Advanced page for connection modes, testing, diagnostics/logs and tools. Profiles, routes and subscription controls remain in their existing destinations.
+* Existing connection, routing and updater behavior is unchanged.
+
 #### 1.4.5-iris.6
 
 * Desktop: reorganized the Home screen and compacted the site response panel while retaining the animated Iris connection button.

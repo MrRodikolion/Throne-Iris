@@ -10114,6 +10114,22 @@ Error: %2</source>
         <source>Download the Iris package, then close Iris and install it. It will not install automatically.</source>
         <translation>Скачайте пакет Iris, затем закройте приложение и установите обновление. Автоматической установки нет.</translation>
     </message>
+    <message>
+        <source>No profile selected</source>
+        <translation>Профиль не выбран</translation>
+    </message>
+    <message>
+        <source>Advanced</source>
+        <translation>Дополнительно</translation>
+    </message>
+    <message>
+        <source>Network modes, tests, diagnostics and tools</source>
+        <translation>Режимы сети, тесты, диагностика и инструменты</translation>
+    </message>
+    <message>
+        <source>Back to settings</source>
+        <translation>Назад к настройкам</translation>
+    </message>
 </context>
 <context>
     <name>OtpItem</name>
@@ -13244,6 +13260,10 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Select from the list below</source>
         <translation>Выбери профиль из списка ниже</translation>
+    </message>
+    <message>
+        <source>No profile</source>
+        <translation>Нет профиля</translation>
     </message>
 </context>
 <context>

@@ -47,11 +47,17 @@ public:
         p->setClipRect(o.rect);
         p->setRenderHint(QPainter::Antialiasing);
         const auto accent = o.palette.color(QPalette::Link);
-        const auto fill = selected ? o.palette.highlight().color() : o.palette.base().color();
+        const auto fill = (selected || data.active) ? o.palette.highlight().color() : o.palette.window().color();
         const auto outline = focused || data.active ? accent : o.palette.mid().color();
-        p->setPen(QPen(outline, focused ? 1.6 : (selected || data.active) ? 1.0 : 0.65));
-        p->setBrush(fill);
-        p->drawRoundedRect(box, 7, 7);
+        if (selected || data.active || focused || o.state.testFlag(QStyle::State_MouseOver)) {
+            p->setPen(focused ? QPen(outline, 1.5) : QPen(Qt::NoPen));
+            p->setBrush(o.state.testFlag(QStyle::State_MouseOver) && !selected && !data.active
+                        ? o.palette.button().color() : fill);
+            p->drawRoundedRect(box, 7, 7);
+        } else {
+            p->setPen(QPen(o.palette.mid().color(), .6));
+            p->drawLine(box.bottomLeft(), box.bottomRight());
+        }
         if (selected || data.active) {
             p->setPen(Qt::NoPen);
             p->setBrush(accent);

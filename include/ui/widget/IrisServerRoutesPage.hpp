@@ -123,7 +123,9 @@ public:
         placeholder->setObjectName("irisSectionHint");
         placeholder->setAlignment(Qt::AlignCenter);
         layout->addWidget(placeholder, 1);
-        auto *bar=new QHBoxLayout;layout->addLayout(bar);
+        auto *bar=new QHBoxLayout;
+        bar->setSpacing(6);
+        layout->insertLayout(2, bar);
         auto button=[&](const QString &s,auto fn){auto*b=new QPushButton(s,this);bar->addWidget(b);connect(b,&QPushButton::clicked,this,fn);return b;};
         reset=button(tr("Clear invalid rules"),[this]{if(QMessageBox::question(this,tr("Server routes"),tr("Discard the unreadable saved list?"))==QMessageBox::Yes)persist({},-1);});reset->hide();
         auto *add = button(tr("Add rule"),[this]{edit(-1);});
@@ -138,6 +140,7 @@ public:
         };
         auto *up = move(-1);
         auto *down = move(1);
+        bar->addStretch(1);
         const auto syncActions = [this, add, editButton, remove, up, down] {
             const int row = list->currentRow();
             const bool selected = row >= 0 && row < list->count();

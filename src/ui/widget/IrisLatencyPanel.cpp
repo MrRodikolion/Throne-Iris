@@ -3,6 +3,7 @@
 #include <QElapsedTimer>
 #include <QFont>
 #include <QGridLayout>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -30,9 +31,9 @@ IrisLatencyPanel::IrisLatencyPanel(QWidget *parent)
     setObjectName("irisLatencyPanel");
     setAccessibleName(tr("Site response times"));
     auto *grid = new QGridLayout(this);
-    grid->setContentsMargins(12, 5, 12, 7);
+    grid->setContentsMargins(0, 3, 0, 4);
     grid->setHorizontalSpacing(14);
-    grid->setVerticalSpacing(2);
+    grid->setVerticalSpacing(3);
     auto *title = new QLabel(tr("Site response times"), this);
     title->setObjectName("irisLatencyTitle");
     refresh_->setText(QStringLiteral("↻"));
@@ -43,8 +44,8 @@ IrisLatencyPanel::IrisLatencyPanel(QWidget *parent)
     refresh_->setFixedSize(28, 24);
     subtitle_->setObjectName("irisLatencyHint");
     subtitle_->setWordWrap(true);
-    grid->addWidget(title, 0, 0);
-    grid->addWidget(refresh_, 0, 1, Qt::AlignRight);
+    grid->addWidget(title, 0, 0, 1, 2);
+    grid->addWidget(refresh_, 0, 3, Qt::AlignRight);
     for (std::size_t i = 0; i < targets.size(); ++i) {
         auto *label = new QLabel(QString::fromLatin1(targets[i].name), this);
         values_[i] = new QLabel(this);
@@ -53,11 +54,18 @@ IrisLatencyPanel::IrisLatencyPanel(QWidget *parent)
         auto f = values_[i]->font();
         f.setStyleHint(QFont::Monospace);
         values_[i]->setFont(f);
-        grid->addWidget(label, int(i) + 1, 0);
-        grid->addWidget(values_[i], int(i) + 1, 1);
+        auto *row = new QFrame(this);
+        row->setObjectName("irisServiceRow");
+        auto *line = new QHBoxLayout(row);
+        line->setContentsMargins(5, 2, 5, 2);
+        line->setSpacing(3);
+        line->addWidget(label, 1);
+        line->addWidget(values_[i]);
+        grid->addWidget(row, int(i / 2) + 1, int(i % 2) * 2, 1, 2);
     }
-    grid->addWidget(subtitle_, int(targets.size()) + 1, 0, 1, 2);
+    grid->addWidget(subtitle_, int((targets.size() + 1) / 2) + 1, 0, 1, 4);
     grid->setColumnStretch(0, 1);
+    grid->setColumnStretch(2, 1);
     connect(timer_, &QTimer::timeout, this, &IrisLatencyPanel::refresh);
     connect(refresh_, &QToolButton::clicked, this, [this] {
         refresh();

@@ -17,7 +17,7 @@ class IrisNavigation final : public QWidget {
             setCursor(Qt::PointingHandCursor);
             setFocusPolicy(Qt::StrongFocus);
             setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
-            setFixedHeight(68);
+            setFixedHeight(57);
         }
 
     protected:
@@ -30,12 +30,12 @@ class IrisNavigation final : public QWidget {
             const bool pressed = isDown();
             const auto accent = colors.color(QPalette::Link);
             const auto face = active || pressed ? colors.color(QPalette::Highlight)
-                                     : hover ? colors.color(QPalette::Button) : colors.color(QPalette::Base);
+                                     : hover ? colors.color(QPalette::Button) : colors.color(QPalette::Window);
             const auto ink = active ? accent : colors.color(QPalette::ButtonText);
-            const int square = qMax(0, qMin(40, width() - 6));
+            const int square = qMax(0, qMin(34, width() - 6));
             const QRectF tile((width() - square) / 2., 4, square, square);
             p.setBrush(face);
-            p.setPen(QPen(active || hasFocus() ? accent : colors.color(QPalette::Mid), hasFocus() ? 2 : 1));
+            p.setPen(hasFocus() ? QPen(accent, 1.5) : QPen(Qt::NoPen));
             p.drawRoundedRect(tile, 8, 8);
             if (square >= 24) {
                 p.save();
@@ -50,7 +50,7 @@ class IrisNavigation final : public QWidget {
             captionFont.setBold(active);
             p.setFont(captionFont);
             p.setPen(active ? accent : colors.color(QPalette::WindowText));
-            const QRect label(3, 47, qMax(0, width() - 6), 20);
+            const QRect label(3, 38, qMax(0, width() - 6), 19);
             p.drawText(label, Qt::AlignCenter, p.fontMetrics().elidedText(text(), Qt::ElideRight, label.width()));
         }
 
@@ -102,7 +102,7 @@ public:
     explicit IrisNavigation(QWidget *parent) : QWidget(parent), group_(new QButtonGroup(this)), layout_(new QHBoxLayout(this)) {
         setObjectName(QStringLiteral("irisNavigation"));
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        setFixedHeight(68);
+        setFixedHeight(57);
         setMaximumWidth(610);
         layout_->setContentsMargins(0, 0, 0, 0);
         layout_->setSpacing(2);

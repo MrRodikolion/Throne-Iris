@@ -250,6 +250,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     profileSplit->setChildrenCollapsible(false);
     profileSplit->setHandleWidth(8);
     auto *leftPane = new QWidget(profileSplit);
+    leftPane->setObjectName("irisConnectionPane");
     leftPane->setMinimumWidth(362);
     auto *leftLayout = new QVBoxLayout(leftPane);
     leftLayout->setContentsMargins(0, 0, 0, 0);
@@ -283,9 +284,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     ui->irisProfilesLayout->addWidget(profileTable, 1);
     profileSplit->addWidget(leftPane);
     profileSplit->addWidget(ui->irisProfilesPane);
-    profileSplit->setStretchFactor(0, 1);
-    profileSplit->setStretchFactor(1, 1);
-    profileSplit->setSizes({540, 540});
+    profileSplit->setStretchFactor(0, 3);
+    profileSplit->setStretchFactor(1, 2);
+    profileSplit->setSizes({660, 440});
     homeLayout->addWidget(profileSplit, 1);
 
     auto *settingsPage = new QWidget(pages);
@@ -295,24 +296,33 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     auto *settingsContent = new QWidget(settingsPage);
     settingsContent->setMaximumWidth(960);
     settingsOuter->addStretch(1);
-    settingsOuter->addWidget(settingsContent, 7);
     settingsOuter->addStretch(1);
     auto *settingsLayout = new QVBoxLayout(settingsContent);
     settingsLayout->setContentsMargins(0, 0, 0, 0);
     settingsLayout->setSpacing(10);
 
-    auto *dashboard = new IrisConnectionCard(leftPane);
+    auto *homeHeading = new QLabel(tr("Connection"), leftPane);
+    homeHeading->setObjectName("irisDashboardTitle");
+    leftLayout->addWidget(homeHeading);
+
+    auto *dashboard = new QFrame(leftPane);
     dashboard->setObjectName("irisDashboard");
     dashboard->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    auto *dashboardLayout = new QBoxLayout(QBoxLayout::TopToBottom, dashboard);
-    dashboardLayout->setContentsMargins(14, 10, 14, 12);
-    dashboardLayout->setSpacing(10);
+    auto *dashboardLayout = new QHBoxLayout(dashboard);
+    dashboardLayout->setContentsMargins(16, 10, 12, 10);
+    dashboardLayout->setSpacing(8);
     auto *entry = new QVBoxLayout;
     entry->setSpacing(3);
-    auto *title = new QLabel(tr("Connection"), dashboard);
-    title->setObjectName("irisDashboardTitle");
-    entry->addWidget(title);
-    entry->addSpacing(3);
+    auto *connectionState = new QLabel(tr("Not connected"), dashboard);
+    connectionState->setObjectName("irisConnectionState");
+    auto *connectionProfile = new QLabel(tr("No profile selected"), dashboard);
+    connectionProfile->setObjectName("irisConnectionProfile");
+    connectionProfile->setTextFormat(Qt::PlainText);
+    connectionProfile->setWordWrap(true);
+    connectionProfile->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    entry->addWidget(connectionState);
+    entry->addWidget(connectionProfile);
+    entry->addSpacing(2);
     ui->toolButton_startstop->setParent(dashboard);
     ui->toolButton_startstop->setFixedSize(ui->toolButton_startstop->sizeHint());
     auto *connectRow = new QHBoxLayout;
@@ -340,13 +350,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
             connection()->applyPendingRestart();
         }
     });
-    connectRow->addWidget(ui->toolButton_startstop);
     connectRow->addWidget(ruDef);
     connectRow->addStretch(1);
     entry->addLayout(connectRow);
-    dashboardLayout->addLayout(entry);
-    dashboardLayout->addWidget(new IrisLatencyPanel(dashboard));
+    dashboardLayout->addLayout(entry, 1);
+    dashboardLayout->addWidget(ui->toolButton_startstop, 0, Qt::AlignVCenter);
     leftLayout->addWidget(dashboard);
+    leftLayout->addWidget(new IrisLatencyPanel(leftPane));
 
     leftLayout->addWidget(ui->splitter, 1);
     ui->verticalLayout_3->removeItem(ui->horizontalLayout);
@@ -371,19 +381,28 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     auto *settingsMenu = new QVBoxLayout(settingsCard);
     settingsMenu->setContentsMargins(12, 8, 12, 8);
     settingsMenu->setSpacing(1);
-    for (auto *nav : {ui->toolButton_program, ui->toolButton_preferences, ui->toolButton_testing,
-                      ui->toolButton_routing, ui->toolButton_tools}) {
-        nav->setParent(settingsCard);
+    const auto configureSettingsButton = [](QToolButton *nav) {
         nav->setStyleSheet({}); // The old five controls each shipped their own style.
         nav->setProperty("irisNav", true);
         nav->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         nav->setIconSize(QSize(18, 18));
         nav->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         nav->setFixedHeight(42);
+    };
+    for (auto *nav : {ui->toolButton_preferences, ui->toolButton_routing}) {
+        nav->setParent(settingsCard);
+        configureSettingsButton(nav);
         settingsMenu->addWidget(nav);
     }
+    auto *advancedOpen = new QToolButton(settingsCard);
+    advancedOpen->setObjectName("irisAdvancedOpen");
+    advancedOpen->setText(tr("Advanced"));
+    advancedOpen->setIcon(ThemedIcon(QStringLiteral("settings")));
+    advancedOpen->setToolTip(tr("Network modes, tests, diagnostics and tools"));
+    configureSettingsButton(advancedOpen);
+    settingsMenu->addWidget(advancedOpen);
     ui->toolButton_preferences->setText(tr("General and appearance"));
-    settingsCards->addWidget(settingsCard, 3);
+    settingsCards->addWidget(settingsCard, 1);
 
     auto *modesCard = new QFrame(settingsGrid);
     modesCard->setObjectName("irisSettingsCard");
@@ -399,12 +418,55 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     toggles->addWidget(ui->checkBox_SystemProxy);
     toggles->addStretch();
     modes->addLayout(toggles);
-    settingsCards->addWidget(modesCard, 2, Qt::AlignTop);
+    auto *settingsStack = new QStackedWidget(settingsPage);
+    settingsContent->setParent(settingsStack);
+    settingsOuter->insertWidget(1, settingsStack, 7);
+    settingsStack->setMaximumWidth(960);
+    settingsStack->addWidget(settingsContent);
     settingsLayout->addWidget(settingsGrid);
+    settingsLayout->addStretch();
+
+    auto *advancedScroll = new QScrollArea(settingsStack);
+    advancedScroll->setFrameShape(QFrame::NoFrame);
+    advancedScroll->setWidgetResizable(true);
+    auto *advancedPage = new QWidget;
+    advancedPage->setObjectName("irisAdvancedSettings");
+    auto *advancedLayout = new QVBoxLayout(advancedPage);
+    advancedLayout->setContentsMargins(8, 12, 8, 12);
+    advancedLayout->setSpacing(10);
+    auto *backSettings = new QToolButton(advancedPage);
+    backSettings->setObjectName("irisTableAction");
+    backSettings->setText(tr("Back to settings"));
+    advancedLayout->addWidget(backSettings, 0, Qt::AlignLeft);
+    auto *advancedTitle = new QLabel(tr("Advanced"), advancedPage);
+    advancedTitle->setObjectName("irisDashboardTitle");
+    advancedLayout->addWidget(advancedTitle);
+    advancedLayout->addWidget(modesCard);
+    auto *advancedCard = new QFrame(advancedPage);
+    advancedCard->setObjectName("irisAdvancedActions");
+    auto *advancedMenu = new QVBoxLayout(advancedCard);
+    advancedMenu->setContentsMargins(12, 8, 12, 8);
+    advancedMenu->setSpacing(1);
+    for (auto *nav : {ui->toolButton_program, ui->toolButton_testing, ui->toolButton_tools}) {
+        nav->setParent(advancedCard);
+        configureSettingsButton(nav);
+        advancedMenu->addWidget(nav);
+    }
+    advancedLayout->addWidget(advancedCard);
+    advancedLayout->addStretch();
+    advancedScroll->setWidget(advancedPage);
+    settingsStack->addWidget(advancedScroll);
+    connect(advancedOpen, &QToolButton::clicked, settingsStack, [settingsStack, advancedScroll, backSettings] {
+        settingsStack->setCurrentWidget(advancedScroll);
+        backSettings->setFocus(Qt::OtherFocusReason);
+    });
+    connect(backSettings, &QToolButton::clicked, settingsStack, [settingsStack, settingsContent, advancedOpen] {
+        settingsStack->setCurrentWidget(settingsContent);
+        advancedOpen->setFocus(Qt::OtherFocusReason);
+    });
     ui->data_view->setMaximumHeight(74);
     ui->data_view->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    settingsLayout->addWidget(ui->data_view);
-    settingsLayout->addStretch();
+    settingsLayout->insertWidget(2, ui->data_view);
 
     auto *oldToolbar = ui->horizontalLayout_2;
     ui->verticalLayout_3->removeItem(oldToolbar);
@@ -521,7 +583,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         });
         anim->start(QAbstractAnimation::DeleteWhenStopped);
     });
-    connect(pages, &QStackedWidget::currentChanged, this, [this, pages, home](int) {
+    connect(pages, &QStackedWidget::currentChanged, this, [this, pages, home, settingsPage, settingsStack, settingsContent](int) {
+        if (pages->currentWidget() == settingsPage) settingsStack->setCurrentWidget(settingsContent);
         if (pages->currentWidget() == home) {
             QTimer::singleShot(0, this, [this] {
                 refresh_proxy_list_column_size();

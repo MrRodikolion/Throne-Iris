@@ -38,7 +38,7 @@ StartStopButton::StartStopButton(QWidget *parent) : QToolButton(parent) {
 }
 
 QSize StartStopButton::sizeHint() const {
-    return {qMax(238, fontMetrics().horizontalAdvance(tr("Disconnecting…")) + 94), qMax(68, fontMetrics().height() * 2 + 20)};
+    return {qMax(98, fontMetrics().horizontalAdvance(tr("Disconnecting…")) + 14), 76 + fontMetrics().height()};
 }
 
 void StartStopButton::setState(State s) {
@@ -199,100 +199,41 @@ void StartStopButton::paintEvent(QPaintEvent *) {
     p.setRenderHint(QPainter::Antialiasing);
     const bool ready = m_state != State::Disabled;
     const bool busy = m_state == State::Connecting || m_state == State::Disconnecting;
-    const auto base = palette().color(QPalette::Window);
-    const auto textColor = palette().color(QPalette::WindowText);
-    const bool dark = base.lightness() < 128;
-    const auto accent = (!m_ringColor.isValid() || m_state == State::Disabled || m_state == State::Idle)
-        ? palette().color(QPalette::Link) : m_ringColor;
-    const QRectF body = QRectF(rect()).adjusted(2, 2, -2, -2);
-    const QPointF c(34, body.center().y());
-
+    const auto accent = palette().color(QPalette::Link);
+    const auto face = palette().color(underMouse() && ready ? QPalette::Highlight : QPalette::Button);
+    const QPointF c(width() / 2., 34.);
     p.save();
-    const qreal scale = 1.0 - 0.055 * m_press;
-    p.translate(body.center());
-    p.scale(scale, scale);
-    p.translate(-body.center());
+    p.translate(c);
+    p.scale(1.0 - 0.055 * m_press, 1.0 - 0.055 * m_press);
+    p.translate(-c);
+    const QRectF ring(c.x() - 29, c.y() - 29, 58, 58);
+    auto outer = accent;
+    outer.setAlphaF(hasFocus() ? .92 : .32 * m_dim);
+    p.setPen(QPen(outer, hasFocus() ? 2.0 : 1.0));
+    p.setBrush(Qt::NoBrush);
+    p.drawEllipse(ring.adjusted(-4, -4, 4, 4));
+    auto border = accent;
+    border.setAlphaF(.78 * m_dim);
+    p.setPen(QPen(border, 1.25));
+    p.setBrush(face);
+    p.drawEllipse(ring);
 
-    QPainterPath backdrop;
-    backdrop.addRoundedRect(body, 12, 12);
-    QLinearGradient sheen(body.topLeft(), body.bottomRight());
-    const bool highlighted = ready && underMouse() && isEnabled();
-    const bool running = m_state == State::Running;
-    auto start = palette().color(QPalette::Button);
-    auto end = start;
-    if (ready) {
-        start = dark ? QColor(highlighted ? "#392950" : "#322545") : QColor(highlighted ? "#EDE4FC" : "#F4ECFD");
-        end = dark ? QColor("#211B2B") : QColor("#FAF7FE");
-        if (running) {
-            start = dark ? QColor("#1C3833") : QColor("#E4F5F0");
-            end = dark ? QColor("#1A2927") : QColor("#F4FBF9");
-        }
-    }
-    sheen.setColorAt(0.0, start);
-    sheen.setColorAt(1.0, end);
-    p.fillPath(backdrop, sheen);
-    QColor stroke = accent;
-    stroke.setAlphaF(hasFocus() ? 0.95 : (ready ? 0.55 : 0.30));
-    p.setPen(QPen(stroke, hasFocus() ? 1.8 : 1.0));
-    p.drawPath(backdrop);
-
-    // A softly lobed iris, not a separate decorative button: the focus, label and click remain QToolButton's.
-    const qreal phase = m_spin * 0.01745329252;
-    const qreal wave = 1.6 + 1.8 * m_morph;
-    QPainterPath iris;
-    for (int i = 0; i <= 96; ++i) {
-        const qreal a = i * 6.28318530718 / 96;
-        const qreal r = 20.0 + wave * std::cos(8 * a + phase) + 1.0 * std::sin(3 * a - phase);
-        const QPointF at(c.x() + r * std::cos(a), c.y() + r * std::sin(a));
-        if (i == 0) iris.moveTo(at); else iris.lineTo(at);
-    }
-    iris.closeSubpath();
-    QLinearGradient irisGlow(c - QPointF(26, 26), c + QPointF(24, 26));
-    irisGlow.setColorAt(0.0, QColor("#B893FF"));
-    irisGlow.setColorAt(0.53, QColor("#795AFF"));
-    irisGlow.setColorAt(1.0, QColor(running ? "#42D7B6" : "#6262D8"));
-    p.setOpacity(0.55 + 0.45 * m_dim);
-    p.fillPath(iris, irisGlow);
-    p.setOpacity(1.0);
-    const QColor glyph("#110E22");
-    p.setPen(QPen(glyph, 2.3, Qt::SolidLine, Qt::RoundCap));
+    // Only transitions animate; the actual button, tooltip, keyboard focus and lock remain unchanged.
+    const auto ink = busy ? m_ringColor : accent;
+    p.setOpacity(.44 + .56 * m_dim);
+    p.setPen(QPen(ink, 2.2, Qt::SolidLine, Qt::RoundCap));
     p.setBrush(Qt::NoBrush);
     if (busy) {
-        const QRectF orbit(c.x()-11,c.y()-11,22,22);
-        QColor ring = glyph;
-        ring.setAlphaF(0.22);
-        p.setPen(QPen(ring, 1.8));
-        p.drawEllipse(orbit);
-        p.setPen(QPen(glyph, 1.8, Qt::SolidLine, Qt::RoundCap));
-        p.drawArc(orbit, qRound((90-3*m_spin)*16), -115*16);
-    } else {
-        p.setOpacity(1.0 - m_morph);
-        p.drawArc(QRectF(c.x()-8,c.y()-8,16,16), 125*16, 290*16);
-        p.drawLine(c + QPointF(0,-10), c + QPointF(0,-2));
-        p.setOpacity(m_morph);
-        p.drawRoundedRect(QRectF(c.x()-6,c.y()-6,12,12), 2, 2);
-        p.setOpacity(1);
+        p.drawArc(ring.adjusted(5, 5, -5, -5), qRound((90 - 3 * m_spin) * 16), -110 * 16);
     }
-
-    QFont title = font();
-    title.setBold(true);
-    if (title.pointSizeF() > 0) title.setPointSizeF(title.pointSizeF()+2);
-    const int titleHeight = QFontMetrics(title).height();
-    const QRectF line(67, body.center().y() - (titleHeight + fontMetrics().height()) / 2.,
-                      body.width() - 86, titleHeight);
-    p.setFont(title);
-    p.setPen(textColor);
-    p.drawText(line, Qt::AlignLeft|Qt::AlignVCenter, QFontMetrics(title).elidedText(actionLabel(), Qt::ElideRight, int(line.width())));
-    auto hint = m_state == State::Running ? tr("Connected")
-        : m_state == State::Connecting ? tr("Click to cancel")
-        : m_state == State::Disconnecting ? tr("Closing the tunnel")
-        : m_state == State::Idle ? tr("Ready to connect") : tr("Select a profile to start");
-    p.setFont(font());
-    auto muted = textColor;
-    muted.setAlphaF(0.72);
-    p.setPen(muted);
-    p.drawText(QRectF(line.x(), line.bottom(), line.width(), fontMetrics().height()), Qt::AlignLeft|Qt::AlignVCenter, QFontMetrics(font()).elidedText(hint, Qt::ElideRight, int(line.width())));
+    p.drawArc(QRectF(c.x()-9,c.y()-9,18,18), 125*16, 290*16);
+    p.drawLine(c + QPointF(0,-12), c + QPointF(0,-2));
     p.restore();
+
+    const auto caption = ready ? actionLabel() : tr("No profile");
+    p.setPen(palette().color(ready ? QPalette::Link : QPalette::PlaceholderText));
+    p.drawText(QRect(3, 69, qMax(0, width()-6), fontMetrics().height()+4), Qt::AlignCenter,
+               fontMetrics().elidedText(caption, Qt::ElideRight, width()-6));
     if (m_lock != Lock::Hidden) paintLock(p, contentsRect());
 }
 

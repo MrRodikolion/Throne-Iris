@@ -447,7 +447,19 @@ void MainWindow::setupConnectionFilter()
         diagnostics->raise();
         diagnostics->activateWindow();
     });
-    stripLayout->addWidget(diagnosticsButton);
+    if (auto *advanced = findChild<QFrame *>(QStringLiteral("irisAdvancedActions")); advanced && advanced->layout()) {
+        diagnosticsButton->setParent(advanced);
+        diagnosticsButton->setObjectName(QStringLiteral("irisAdvancedDiagnostics"));
+        diagnosticsButton->setProperty("irisNav", true);
+        diagnosticsButton->setIcon(ThemedIcon(QStringLiteral("copy")));
+        diagnosticsButton->setIconSize(QSize(18, 18));
+        diagnosticsButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        diagnosticsButton->setFixedHeight(42);
+        diagnosticsButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        advanced->layout()->addWidget(diagnosticsButton);
+    } else {
+        stripLayout->addWidget(diagnosticsButton);
+    }
 
     auto *area = new IrisTileArea(ui->down_tab);
     auto makeTile = [this](const QString &name, const QString &title, QWidget *controls) {

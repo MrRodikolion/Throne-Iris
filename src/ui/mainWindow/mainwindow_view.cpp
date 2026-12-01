@@ -6,6 +6,7 @@
 
 #include <QApplication>
 #include <QHeaderView>
+#include <QLabel>
 #include <QScrollBar>
 #include <QSet>
 #include <QTimer>
@@ -341,6 +342,18 @@ void MainWindow::refresh_startstop_button() {
     else if (get_profile_to_start() >= 0) state = StartStopButton::State::Idle;
     else state = StartStopButton::State::Disabled;
     btn->setState(state);
+    if (auto *label = findChild<QLabel *>(QStringLiteral("irisConnectionState"))) {
+        const QString status = connecting && !stopHeld ? tr("Connecting")
+            : connecting || disconnecting ? tr("Disconnecting")
+            : running ? QCoreApplication::translate("StartStopButton", "Connected") : tr("Not connected");
+        label->setText(status);
+    }
+    if (auto *label = findChild<QLabel *>(QStringLiteral("irisConnectionProfile"))) {
+        const auto profile = running ? running : Configs::dataManager->profilesRepo->GetProfile(get_profile_to_start());
+        const auto name = profile && profile->outbound ? profile->outbound->DisplayTypeAndName() : tr("No profile selected");
+        label->setText(name);
+        label->setToolTip(name);
+    }
     if (auto *latency = findChild<IrisLatencyPanel *>()) {
         const bool active = running && connState == ConnectionState::Running;
         const bool canProbe = active && !settings->disable_mixed_inbound;
