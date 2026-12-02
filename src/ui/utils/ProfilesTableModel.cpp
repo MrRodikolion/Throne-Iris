@@ -105,6 +105,7 @@ QVariant ProfilesTableModel::data(const QModelIndex &index, int role) const {
     if (role == ProfileIdRole) {
         return profileId;
     }
+    if (role == FavoriteRole) return index.row() < m_favoriteCount;
     if (role == PinnedRole) {
         return isPinnedRow(index.row());
     }
@@ -203,10 +204,11 @@ QVariant ProfilesTableModel::headerData(int section, Qt::Orientation orientation
     return {};
 }
 
-void ProfilesTableModel::setProfileIds(const QList<int> &ids, int pinnedCount) {
+void ProfilesTableModel::setProfileIds(const QList<int> &ids, int pinnedCount, int favoriteCount) {
     const int oldPinned = m_pinnedCount;
     beginResetModel();
     m_profileIds = ids;
+    m_favoriteCount = favoriteCount;
     m_pinnedCount = std::clamp(pinnedCount, 0, static_cast<int>(ids.size()));
     id2row.clear();
     int idx=0;
@@ -307,15 +309,18 @@ bool ProfilesTableModel::termPicksAnyService(const QString &term) const {
     return termPicksService(m_serviceNames, m_serviceWords, term);
 }
 
-void ProfilesTableModel::refreshTable(const QList<int> &ids, int pinnedCount, bool mayNeedReset) {
+void ProfilesTableModel::refreshTable(const QList<int> &ids, int pinnedCount, bool mayNeedReset, int favoriteCount) {
     if (m_profileIds.isEmpty() && ids.isEmpty()) return;
 
     const bool sameOrder = ids == m_profileIds;
     if (mayNeedReset && !sameOrder) {
-        setProfileIds(ids, pinnedCount);
+        setProfileIds(ids, pinnedCount, favoriteCount);
     } else {
         // A stale order keeps its own count until the reset that replaces it.
-        if (sameOrder) setPinnedCount(pinnedCount);
+        if (sameOrder) {
+            m_favoriteCount = favoriteCount;
+            setPinnedCount(pinnedCount);
+        }
         m_addressCache.clear();
         m_filterKeys.clear();
         m_filterIndexBuilt = false;
@@ -401,6 +406,7 @@ bool ProfilesTableModel::endsPinnedBlock(const QModelIndex &index) {
 
 QString ProfilesTableModel::rowLabel(int sourceRow, int displayRow) const {
     if (sourceRow < 0 || sourceRow >= m_profileIds.size()) return {};
+    if (sourceRow < m_favoriteCount) return QStringLiteral("★");
     if (isStartedRow(sourceRow)) {
         return QStringLiteral("✓");
     }

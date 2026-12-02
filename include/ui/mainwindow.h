@@ -398,6 +398,10 @@ private:
     void refresh_startstop_button();
     void refresh_tray_tooltip();
     void refresh_pin_action();
+    void ensureFavoriteAction();
+    void toggleGlobalFavorites(const QList<int> &ids);
+    std::optional<QList<int>> irisFavoriteIds;
+    QAction *irisFavoriteAction = nullptr;
     void refresh_action_states();
 
     // The one selected profile when it is a WARP profile, else nullptr.

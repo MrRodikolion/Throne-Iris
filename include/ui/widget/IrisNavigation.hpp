@@ -6,10 +6,14 @@
 #include <QPainterPath>
 #include <QToolButton>
 
+#include "include/ui/widget/IrisMotion.hpp"
+
 class IrisNavigation final : public QWidget {
     class Button final : public QToolButton {
     public:
-        Button(int page, const QString &label, QWidget *parent) : QToolButton(parent), page_(page) {
+        Button(int page, const QString &label, QWidget *parent)
+            : QToolButton(parent), page_(page), hover_(this, [this] { update(); }),
+              press_(this, [this] { update(); }) {
             setText(label);
             setAccessibleName(label);
             setToolTip(label);
@@ -18,22 +22,27 @@ class IrisNavigation final : public QWidget {
             setFocusPolicy(Qt::StrongFocus);
             setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
             setFixedHeight(57);
+            connect(this, &QAbstractButton::pressed, this, [this] { press_.to(1., 80); });
+            connect(this, &QAbstractButton::released, this, [this] { press_.to(0., 120); });
         }
 
     protected:
+        void enterEvent(QEnterEvent *event) override { hover_.to(1.); QToolButton::enterEvent(event); }
+        void leaveEvent(QEvent *event) override { hover_.to(0.); QToolButton::leaveEvent(event); }
+
         void paintEvent(QPaintEvent *) override {
             QPainter p(this);
             p.setRenderHint(QPainter::Antialiasing);
             const auto colors = palette();
             const bool active = isChecked();
-            const bool hover = underMouse();
-            const bool pressed = isDown();
             const auto accent = colors.color(QPalette::Link);
-            const auto face = active || pressed ? colors.color(QPalette::Highlight)
-                                     : hover ? colors.color(QPalette::Button) : colors.color(QPalette::Window);
+            const auto idle = IrisMotion::mix(colors.color(QPalette::Window), colors.color(QPalette::Button), hover_.value());
+            const auto face = active ? colors.color(QPalette::Highlight)
+                                     : IrisMotion::mix(idle, colors.color(QPalette::Highlight), press_.value());
             const auto ink = active ? accent : colors.color(QPalette::ButtonText);
             const int square = qMax(0, qMin(34, width() - 6));
-            const QRectF tile((width() - square) / 2., 4, square, square);
+            const qreal inset = press_.value() * 1.2;
+            const QRectF tile = QRectF((width() - square) / 2., 4, square, square).adjusted(inset, inset, -inset, -inset);
             p.setBrush(face);
             p.setPen(hasFocus() ? QPen(accent, 1.5) : QPen(Qt::NoPen));
             p.drawRoundedRect(tile, 8, 8);
@@ -96,6 +105,8 @@ class IrisNavigation final : public QWidget {
         }
 
         int page_;
+        IrisMotion::Progress hover_;
+        IrisMotion::Progress press_;
     };
 
 public:
@@ -103,17 +114,19 @@ public:
         setObjectName(QStringLiteral("irisNavigation"));
         setFixedWidth(74);
         setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
-        layout_->setAlignment(Qt::AlignTop);
         layout_->setContentsMargins(0, 0, 0, 0);
         layout_->setSpacing(2);
     }
 
-    void addPage(const QString &label) {
-        const int index = group_->buttons().size();
+    void addGap() { layout_->addStretch(1); }
+
+    void addPage(int index, const QString &label) {
         auto *button = new Button(index, label, this);
         button->setObjectName(QStringLiteral("irisNavigationPage%1").arg(index));
         group_->addButton(button, index);
         layout_->addWidget(button);
+        if (lastButton_) QWidget::setTabOrder(lastButton_, button);
+        lastButton_ = button;
         if (index == 0) button->setChecked(true);
     }
 
@@ -126,4 +139,5 @@ public:
 private:
     QButtonGroup *group_;
     QVBoxLayout *layout_;
+    QToolButton *lastButton_ = nullptr;
 };

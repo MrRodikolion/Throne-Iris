@@ -94,11 +94,14 @@ void MainWindow::showProfilesMenuAt(const QModelIndex &index, const QPoint &glob
     };
     auto *moveMenu = ui->menu_move_to_group;
     moveMenu->clear();
-    const int currentGid = Configs::dataManager->settingsRepo->current_group;
+    QSet<int> sourceGroups;
+    for (const auto &profile : Configs::dataManager->profilesRepo->GetProfileBatch(get_now_selected_list())) {
+        if (profile) sourceGroups.insert(profile->gid);
+    }
     for (const int gid : Configs::dataManager->groupsRepo->GetGroupsTabOrder()) {
         // Lists only the targets the service accepts: no subscription or archived groups.
         const auto group = Configs::dataManager->groupsRepo->GetGroup(gid);
-        if (group == nullptr || gid == currentGid || Engine::ImportService::CheckTarget(gid)) continue;
+        if (group == nullptr || (sourceGroups.size() == 1 && sourceGroups.contains(gid)) || Engine::ImportService::CheckTarget(gid)) continue;
         connect(moveMenu->addAction(QString(group->name).replace(QLatin1Char('&'), QStringLiteral("&&"))), &QAction::triggered, this,
                 [this, moveTo, gid] { moveTo(get_now_selected_list(), gid); });
     }
@@ -124,6 +127,7 @@ void MainWindow::showProfilesMenuAt(const QModelIndex &index, const QPoint &glob
 
 void MainWindow::on_menu_server_aboutToHide() {
     // Shortcuts trigger hidden actions all the same; shown again so the command palette lists both.
+    ui->menu_pin->setEnabled(true); // The shortcut validates the live selection again.
     ui->menu_start->setVisible(true);
     ui->menu_stop->setVisible(true);
     ui->menu_find_warp_endpoint->setVisible(true);

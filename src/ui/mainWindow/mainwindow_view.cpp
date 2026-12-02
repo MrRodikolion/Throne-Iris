@@ -7,6 +7,7 @@
 
 #include <QApplication>
 #include <QHeaderView>
+#include "include/ui/utils/IrisFavoriteProfiles.hpp"
 #include <QLabel>
 #include <QScrollBar>
 #include <QSet>
@@ -242,19 +243,13 @@ void MainWindow::refresh_status(const QString &traffic_update) {
     refresh_speed_label();
 
     const auto running = runningSnapshot();
-    const auto [group_name, runningDetail] = runningContextOf(running.get(), vpnAuth()->exitStateText());
+    const auto runningDetail = runningContextOf(running.get(), vpnAuth()->exitStateText()).detail;
 
     if (QDateTime::currentSecsSinceEpoch() - last_test_time > 2) {
-        QString runningLabelText;
-        if (running) {
-            runningLabelText = QString("[%1] %2").arg(group_name, running->outbound->DisplayName());
-            if (!runningDetail.isEmpty()) {
-                runningLabelText += "\n" + runningDetail;
-            }
-        } else {
-            runningLabelText = tr("Not Running");
-        }
-        ui->label_running->setText(runningLabelText);
+        // The dashboard already names the active profile; use the clickable
+        // status slot for exit details or the test it has always triggered.
+        ui->label_running->setText(running ? (runningDetail.isEmpty() ? tr("Test latency") : runningDetail)
+                                           : tr("Not Running"));
     }
     const auto inbound_disabled = settings->disable_mixed_inbound;
     auto display_socks = DisplayAddress(settings->inbound_address, settings->inbound_socks_port);
@@ -274,8 +269,9 @@ void MainWindow::refresh_status(const QString &traffic_update) {
         ui->label_running->setText(tr("Select") + " *");
         ui->label_running->setToolTip(tr("Double-click or press Enter to pick a profile; Esc to cancel."));
     } else {
-        ui->label_running->setToolTip({});
+        ui->label_running->setToolTip(running ? tr("Test latency") : QString());
     }
+    ui->label_running->setCursor(!select_mode && running ? Qt::PointingHandCursor : Qt::ArrowCursor);
 
     refresh_tray_tooltip();
     refresh_startstop_button();
@@ -349,11 +345,16 @@ void MainWindow::refresh_startstop_button() {
             : running ? QCoreApplication::translate("StartStopButton", "Connected") : tr("Not connected");
         label->setText(status);
     }
+    const auto profile = running ? running : Configs::dataManager->profilesRepo->GetProfile(get_profile_to_start());
+    const auto outbound = profile ? profile->outbound : nullptr;
     if (auto *label = findChild<QLabel *>(QStringLiteral("irisConnectionProfile"))) {
-        const auto profile = running ? running : Configs::dataManager->profilesRepo->GetProfile(get_profile_to_start());
-        const auto name = profile && profile->outbound ? profile->outbound->DisplayTypeAndName() : tr("No profile selected");
-        label->setText(IrisLinearLayout::dashboardTitle(name));
-        label->setToolTip(name);
+        const auto name = outbound ? outbound->DisplayName() : tr("No profile selected");
+        label->setText(IrisLinearLayout::dashboardTitle(name.simplified()));
+        // Qt's tooltip auto-detects markup; imported names must stay literal.
+        label->setToolTip(QStringLiteral("<qt>%1</qt>").arg(name.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>"))));
+    }
+    if (auto *label = findChild<QLabel *>(QStringLiteral("irisConnectionProtocol"))) {
+        label->setText(outbound ? outbound->DisplayType() : QString());
     }
     if (auto *latency = findChild<IrisLatencyPanel *>()) {
         const bool active = running && connState == ConnectionState::Running;
@@ -597,7 +598,24 @@ void MainWindow::refresh_proxy_list_impl_refresh_data(const QList<int>& ids, boo
     if (!ids.isEmpty()) {
         for (auto id:ids) profilesTableModel->refreshProfileId(id);
     } else {
-        profilesTableModel->refreshTable(currentGroup->DisplayedProfiles(), currentGroup->PinnedCount(), mayNeedReset);
+        ensureFavoriteAction();
+        if (!irisFavoriteIds) irisFavoriteIds = IrisFavorites::load(Configs::GetBasePath());
+        QList<int> liveIds;
+        QHash<int, QSet<int>> members;
+        for (const auto &profile : Configs::dataManager->profilesRepo->GetProfileBatch(*irisFavoriteIds)) {
+            if (!profile) continue;
+            if (!members.contains(profile->gid)) {
+                const auto source = Configs::dataManager->groupsRepo->GetGroup(profile->gid);
+                const auto ids = source ? source->Profiles() : QList<int>{};
+                members.insert(profile->gid, QSet<int>(ids.cbegin(), ids.cend()));
+            }
+            if (members.value(profile->gid).contains(profile->id)) liveIds.append(profile->id);
+        }
+        if (liveIds != *irisFavoriteIds) {
+            if (IrisFavorites::save(Configs::GetBasePath(), liveIds)) irisFavoriteIds = liveIds;
+        }
+        const auto rows = IrisFavorites::compose(liveIds, currentGroup->DisplayedProfiles(), currentGroup->PinnedCount());
+        profilesTableModel->refreshTable(rows.ids, rows.pins, mayNeedReset, rows.favorites);
     }
 }
 

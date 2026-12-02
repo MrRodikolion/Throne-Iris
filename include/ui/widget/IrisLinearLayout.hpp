@@ -30,12 +30,6 @@ inline QString dashboardTitle(const QString &name) {
     return out;
 }
 
-inline QLabel *label(QWidget *parent, const QString &text, const char *name) {
-    auto *result = new QLabel(text, parent);
-    result->setObjectName(QLatin1String(name));
-    return result;
-}
-
 // Reuse the real profile model/views, connection controls and monitor.
 // No presentation object owns session state or dispatches network operations.
 inline QWidget *attach(QWidget *page, QWidget *connection, QWidget *latency,
@@ -45,20 +39,6 @@ inline QWidget *attach(QWidget *page, QWidget *connection, QWidget *latency,
     auto *outer = new QVBoxLayout(workspace);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(0);
-
-    auto *masthead = new QFrame(workspace);
-    masthead->setObjectName(QStringLiteral("irisLinearMasthead"));
-    auto *heading = new QHBoxLayout(masthead);
-    heading->setContentsMargins(15, 6, 15, 6);
-    heading->setSpacing(8);
-    auto *mark = new QFrame(masthead);
-    mark->setObjectName(QStringLiteral("irisLinearMark"));
-    mark->setFixedSize(9, 9);
-    heading->addWidget(mark);
-    heading->addWidget(label(masthead, QCoreApplication::translate("MainWindow", "Home"), "irisLinearTitle"));
-    heading->addStretch();
-    heading->addWidget(label(masthead, QStringLiteral("THRONE / IRIS"), "irisLinearWordmark"));
-    outer->addWidget(masthead);
 
     auto *columns = new QSplitter(Qt::Horizontal, workspace);
     columns->setObjectName(QStringLiteral("irisLinearColumns"));
@@ -112,16 +92,18 @@ inline QWidget *attach(QWidget *page, QWidget *connection, QWidget *latency,
     // Palette roles respect the app's existing shortcuts, focus and selected-state colors.
     workspace->setStyleSheet(QStringLiteral(R"qss(
         QFrame#irisLinearWorkspace { border: 1px solid palette(mid); border-radius: 6px; }
-        QFrame#irisLinearMasthead { background: palette(button); border: 0; border-bottom: 1px solid palette(mid); }
-        QFrame#irisLinearMark { background: palette(link); border-radius: 2px; }
-        QLabel#irisLinearTitle { background: transparent; font-size: 15px; font-weight: 700; }
-        QLabel#irisLinearWordmark { background: transparent; font-size: 10px; font-weight: 650; color: palette(placeholder-text); }
         QFrame#irisLinearRail, QFrame#irisLinearProfiles { border: 0; }
         QSplitter#irisLinearColumns::handle { background: palette(mid); }
+        QScrollBar[irisSlimScroll="true"]:vertical { width: 6px; margin: 0px; background: transparent; border: 0; }
+        QScrollBar[irisSlimScroll="true"]::handle:vertical { min-height: 24px; background: palette(link); border: 0; border-radius: 3px; }
+        QScrollBar[irisSlimScroll="true"]::handle:vertical:hover, QScrollBar[irisSlimScroll="true"]::handle:vertical:pressed { background: palette(link); border: 1px solid palette(window-text); }
+        QScrollBar[irisSlimScroll="true"]::add-line:vertical, QScrollBar[irisSlimScroll="true"]::sub-line:vertical { height: 0px; width: 0px; border: 0; }
+        QScrollBar[irisSlimScroll="true"]::add-page:vertical, QScrollBar[irisSlimScroll="true"]::sub-page:vertical { background: transparent; }
         QSplitter#irisMonitorSplitter::handle:vertical { background: palette(mid); border-top: 3px solid palette(window); border-bottom: 3px solid palette(window); }
         QSplitter#irisMonitorSplitter::handle:vertical:hover { background: palette(link); }
         QFrame#irisLinearRail QFrame#irisDashboard { background: palette(button); border: 1px solid palette(mid); border-radius: 5px; }
         QFrame#irisLinearRail QLabel#irisConnectionProfile { font-size: 17px; font-weight: 650; }
+        QFrame#irisLinearRail QLabel#irisConnectionProtocol { color: palette(placeholder-text); font-size: 11px; }
         QFrame#irisLinearRail QFrame#irisLatencyPanel { border-radius: 0px; }
         QFrame#irisLinearRail QFrame#irisServiceRow { border-bottom: 1px solid palette(mid); }
         QFrame#irisLinearRail QFrame[irisMonitorTile="true"] { border-radius: 4px; }

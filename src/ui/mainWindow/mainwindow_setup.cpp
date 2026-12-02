@@ -45,6 +45,7 @@
 #include "include/ui/widget/LiveChart.h"
 #include "include/ui/widget/StartStopButton.hpp"
 #include "include/ui/widget/IrisLatencyPanel.hpp"
+#include "include/ui/widget/IrisProfileTitle.hpp"
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QScrollArea>
@@ -77,6 +78,7 @@
 #include <QCheckBox>
 #include <QClipboard>
 #include <QComboBox>
+#include <QSettings>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QVBoxLayout>
@@ -288,20 +290,21 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     auto *dashboard = new QFrame(home);
     dashboard->setObjectName("irisDashboard");
     dashboard->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-    auto *dashboardLayout = new QHBoxLayout(dashboard);
+    auto *dashboardLayout = new QVBoxLayout(dashboard);
     dashboardLayout->setContentsMargins(16, 10, 12, 10);
     dashboardLayout->setSpacing(8);
     auto *entry = new QVBoxLayout;
     entry->setSpacing(3);
     auto *connectionState = new QLabel(tr("Not connected"), dashboard);
     connectionState->setObjectName("irisConnectionState");
-    auto *connectionProfile = new ElidingLabel(tr("No profile selected"), dashboard);
+    auto *connectionProfile = new IrisProfileTitle(tr("No profile selected"), dashboard);
     connectionProfile->setObjectName("irisConnectionProfile");
-    connectionProfile->setTextFormat(Qt::PlainText);
-    connectionProfile->setWordWrap(false);
-    connectionProfile->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    auto *protocol = new ElidingLabel(dashboard);
+    protocol->setObjectName("irisConnectionProtocol");
+    protocol->setTextFormat(Qt::PlainText);
+    protocol->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     entry->addWidget(connectionState);
-    entry->addWidget(connectionProfile);
+    entry->addWidget(protocol);
     entry->addSpacing(2);
     ui->toolButton_startstop->setParent(dashboard);
     ui->toolButton_startstop->setFixedSize(ui->toolButton_startstop->sizeHint());
@@ -333,8 +336,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     connectRow->addWidget(ruDef);
     connectRow->addStretch(1);
     entry->addLayout(connectRow);
-    dashboardLayout->addLayout(entry, 1);
-    dashboardLayout->addWidget(ui->toolButton_startstop, 0, Qt::AlignVCenter);
+    auto *dashboardControls = new QHBoxLayout;
+    dashboardControls->setSpacing(8);
+    dashboardControls->addLayout(entry, 1);
+    dashboardControls->addWidget(ui->toolButton_startstop, 0, Qt::AlignVCenter);
+    dashboardLayout->addLayout(dashboardControls);
+    dashboardLayout->addWidget(connectionProfile);
     auto *latencyPanel = new IrisLatencyPanel(home);
     auto *statusStrip = new QWidget(home);
     auto *monitor = ui->splitter;
@@ -482,18 +489,133 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     ui->irisSourcesTitle->setObjectName("irisDashboardTitle");
 
     auto *irisPage = new QWidget(pages);
-    auto *irisLayout = new QVBoxLayout(irisPage);
-    irisLayout->setContentsMargins(10, 8, 10, 0);
-    auto *irisCard = new QFrame(irisPage);
-    irisCard->setObjectName("irisSettingsCard");
-    auto *irisOptions = new QVBoxLayout(irisCard);
-    irisOptions->setContentsMargins(20, 16, 20, 16);
-    irisOptions->setSpacing(12);
-    auto *irisTitle = new QLabel(tr("Iris settings"), irisCard);
+    auto *irisPageLayout = new QVBoxLayout(irisPage);
+    irisPageLayout->setContentsMargins(0, 0, 0, 0);
+    auto *irisScroll = new QScrollArea(irisPage);
+    irisScroll->setObjectName(QStringLiteral("irisSettingsScroll"));
+    irisScroll->setWidgetResizable(true);
+    irisScroll->setFrameShape(QFrame::NoFrame);
+    irisScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    irisPageLayout->addWidget(irisScroll);
+    auto *irisContent = new QWidget;
+    auto *irisCenter = new QHBoxLayout(irisContent);
+    irisCenter->setContentsMargins(16, 14, 16, 16);
+    irisCenter->addStretch(1);
+    auto *irisBody = new QWidget(irisContent);
+    irisBody->setMaximumWidth(810);
+    irisCenter->addWidget(irisBody, 10);
+    irisCenter->addStretch(1);
+    auto *irisLayout = new QVBoxLayout(irisBody);
+    irisLayout->setContentsMargins(0, 0, 0, 0);
+    irisLayout->setSpacing(12);
+    auto *irisTitle = new QLabel(tr("Iris settings"), irisBody);
     irisTitle->setObjectName("irisDashboardTitle");
-    irisOptions->addWidget(irisTitle);
-    const auto addIrisOption = [this, irisOptions, irisCard, engineEvents](const QString &title, bool Configs::SettingsValues::*field) {
-        auto *box = new QCheckBox(title, irisCard);
+    irisLayout->addWidget(irisTitle);
+    const auto addSection = [irisBody, irisLayout](const QString &title, const QString &description) {
+        auto *section = new QFrame(irisBody);
+        section->setObjectName(QStringLiteral("irisSettingsCard"));
+        auto *content = new QVBoxLayout(section);
+        content->setContentsMargins(16, 13, 16, 13);
+        content->setSpacing(7);
+        auto *heading = new QLabel(title, section);
+        heading->setStyleSheet(QStringLiteral("font-weight: 700; font-size: 15px;"));
+        content->addWidget(heading);
+        auto *caption = new QLabel(description, section);
+        caption->setWordWrap(true);
+        caption->setObjectName(QStringLiteral("irisSectionHint"));
+        content->addWidget(caption);
+        irisLayout->addWidget(section);
+        return content;
+    };
+    auto *irisOptions = addSection(tr("Appearance"), tr("Set the desktop accent and choose what appears on Home."));
+    auto *irisCard = irisOptions->parentWidget();
+    auto *cardModeLabel = new QLabel(tr("Profile card layout"), irisCard);
+    auto *cardModePicker = new QComboBox(irisCard);
+    cardModePicker->setObjectName(QStringLiteral("irisProfileCardMode"));
+    cardModeLabel->setBuddy(cardModePicker);
+    cardModePicker->setAccessibleName(cardModeLabel->text());
+    cardModePicker->addItem(tr("Compact"), int(IrisProfileCards::Mode::Compact));
+    cardModePicker->addItem(tr("Detailed"), int(IrisProfileCards::Mode::Detailed));
+    cardModePicker->addItem(tr("Tiles"), int(IrisProfileCards::Mode::Tiles));
+    auto *cardModeHint = new QLabel(irisCard);
+    cardModeHint->setObjectName(QStringLiteral("irisSectionHint"));
+    cardModeHint->setWordWrap(true);
+    const auto updateCardModeHint = [cardModeHint](IrisProfileCards::Mode mode) {
+        using IrisProfileCards::Mode;
+        cardModeHint->setText(mode == Mode::Tiles ? tr("Square cards in an adaptive grid.")
+                            : mode == Mode::Detailed ? tr("More room for the address, protocol and group.")
+                            : tr("A dense list with the name, address and latency."));
+    };
+    const auto cardModeSettingsPath = QDir(Configs::GetBasePath()).filePath(QStringLiteral("iris-profile-cards.ini"));
+    QSettings cardModeSettings(cardModeSettingsPath, QSettings::IniFormat);
+    const auto initialCardMode = IrisProfileCards::loadMode(cardModeSettings);
+    cardModePicker->setCurrentIndex(cardModePicker->findData(int(initialCardMode)));
+    updateCardModeHint(initialCardMode);
+    auto *cardModeRow = new QHBoxLayout;
+    cardModeRow->addWidget(cardModeLabel);
+    cardModeRow->addWidget(cardModePicker);
+    cardModeRow->addStretch(1);
+    irisOptions->addLayout(cardModeRow);
+    irisOptions->addWidget(cardModeHint);
+    auto *accentLabel = new QLabel(tr("Accent color"), irisCard);
+    auto *accentPicker = new QComboBox(irisCard);
+    accentPicker->setObjectName(QStringLiteral("irisAccentPicker"));
+    accentPicker->setAccessibleName(accentLabel->text());
+    accentLabel->setBuddy(accentPicker);
+    const QHash<QString, QString> accentNames{
+        {QStringLiteral("iris"), tr("Iris purple")}, {QStringLiteral("blue"), tr("Sky blue")},
+        {QStringLiteral("teal"), tr("Teal")}, {QStringLiteral("rose"), tr("Rose")},
+        {QStringLiteral("amber"), tr("Amber")},
+    };
+    for (const auto &key : ThemeManager::IrisAccentKeys()) accentPicker->addItem(accentNames.value(key, key), key);
+    auto *resetAccent = new QToolButton(irisCard);
+    resetAccent->setObjectName(QStringLiteral("irisResetAccent"));
+    resetAccent->setText(tr("Reset accent"));
+    resetAccent->setFocusPolicy(Qt::StrongFocus);
+    auto *accentRow = new QHBoxLayout;
+    accentRow->addWidget(accentLabel);
+    accentRow->addWidget(accentPicker);
+    accentRow->addWidget(resetAccent);
+    accentRow->addStretch(1);
+    irisOptions->addLayout(accentRow);
+    auto *accentExample = new QLabel(tr("Selected profile preview"), irisCard);
+    accentExample->setObjectName(QStringLiteral("irisAccentPreview"));
+    irisOptions->addWidget(accentExample, 0, Qt::AlignLeft);
+    const auto syncAccentPicker = [accentPicker, resetAccent, accentExample] {
+        auto *manager = themeManager();
+        const QSignalBlocker blocker(accentPicker);
+        const auto accent = manager->GetIrisAccent();
+        for (int i = 0; i < accentPicker->count(); ++i) {
+            QPixmap swatch(16, 16);
+            swatch.fill(Qt::transparent);
+            QPainter painter(&swatch);
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(manager->IrisAccentPreview(accentPicker->itemData(i).toString()));
+            painter.drawRoundedRect(QRectF(1, 1, 14, 14), 4, 4);
+            painter.end();
+            accentPicker->setItemIcon(i, QIcon(swatch));
+        }
+        accentPicker->setCurrentIndex(accentPicker->findData(accent));
+        resetAccent->setEnabled(accent != QStringLiteral("iris"));
+        const auto color = manager->IrisAccentPreview(accent).name();
+        accentExample->setStyleSheet(QStringLiteral(
+            "background: palette(highlight); color: palette(window-text); border-left: 3px solid %1;"
+            "border-radius: 4px; padding: 7px 10px; font-weight: 650;").arg(color));
+    };
+    syncAccentPicker();
+    connect(themeManager(), &ThemeManager::themeChanged, accentPicker, syncAccentPicker);
+    const auto updateAccent = [this, syncAccentPicker](const QString &key) {
+        if (!themeManager()->SetIrisAccent(key)) MessageBoxWarning(tr("Iris settings"), tr("Could not save the accent color."));
+        syncAccentPicker();
+    };
+    connect(accentPicker, &QComboBox::currentIndexChanged, this, [accentPicker, updateAccent](int) {
+        updateAccent(accentPicker->currentData().toString());
+    });
+    connect(resetAccent, &QToolButton::clicked, this, [updateAccent] { updateAccent(QStringLiteral("iris")); });
+
+    const auto addIrisOption = [this, engineEvents](QVBoxLayout *section, const QString &title, bool Configs::SettingsValues::*field) {
+        auto *box = new QCheckBox(title, section->parentWidget());
         box->setProperty("irisOption", true);
         const auto sync = [box, field] {
             const QSignalBlocker block(box);
@@ -508,10 +630,13 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
             }
             sync();
         });
-        irisOptions->addWidget(box);
+        section->addWidget(box);
         return box;
     };
-    auto *routingOption = new QCheckBox(QStringLiteral("rudef"), irisCard);
+    addIrisOption(irisOptions, tr("Show connections on Home"), &Configs::SettingsValues::iris_show_connections);
+    addIrisOption(irisOptions, tr("Show traffic graph on Home"), &Configs::SettingsValues::iris_show_traffic);
+    auto *connectionOptions = addSection(tr("Connection"), tr("Choose what the main connection button manages."));
+    auto *routingOption = new QCheckBox(QStringLiteral("rudef"), connectionOptions->parentWidget());
     routingOption->setProperty("irisOption", true);
     routingOption->setToolTip(ruDef->toolTip());
     const auto syncRouting = [routingOption] {
@@ -528,18 +653,17 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         ruDef->setChecked(enabled);
         syncRouting();
     });
-    irisOptions->addWidget(routingOption);
-    auto *autoTun = addIrisOption(tr("Manage TUN with the Connect button"), &Configs::SettingsValues::iris_auto_tun);
+    connectionOptions->addWidget(routingOption);
+    auto *autoTun = addIrisOption(connectionOptions, tr("Manage TUN with the Connect button"), &Configs::SettingsValues::iris_auto_tun);
     autoTun->setToolTip(tr("Turns TUN on for a connection started with the main button and off when that connection ends. Manual TUN is left alone."));
-    addIrisOption(tr("Show connections on Home"), &Configs::SettingsValues::iris_show_connections);
-    addIrisOption(tr("Show traffic graph on Home"), &Configs::SettingsValues::iris_show_traffic);
-    addIrisOption(tr("Include beta and pre-release updates"), &Configs::SettingsValues::iris_include_prereleases);
-    auto *irisUpdate = new QToolButton(irisCard);
+    auto *updatesOptions = addSection(tr("Updates"), tr("Stable releases are checked using your update preferences."));
+    addIrisOption(updatesOptions, tr("Include beta and pre-release updates"), &Configs::SettingsValues::iris_include_prereleases);
+    auto *irisUpdate = new QToolButton(updatesOptions->parentWidget());
     irisUpdate->setObjectName("irisTableAction");
     irisUpdate->setDefaultAction(ui->actionCheck_For_Update);
-    irisOptions->addWidget(irisUpdate, 0, Qt::AlignLeft);
-    irisLayout->addWidget(irisCard);
-    irisLayout->addStretch();
+    updatesOptions->addWidget(irisUpdate, 0, Qt::AlignLeft);
+    irisLayout->addStretch(1);
+    irisScroll->setWidget(irisContent);
 
     pages->addWidget(home);
     pages->addWidget(sourcesPage);
@@ -548,8 +672,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     pages->addWidget(new IrisServerRoutesPage([this]{connection()->applyPendingRestart();}, pages));
     auto *navigation = new IrisNavigation(ui->centralwidget);
     navigation->setAccessibleName(tr("Main navigation"));
-    for (const auto &label : {tr("Home"), tr("Subscriptions"), tr("Settings"), tr("Iris"), tr("Server routes")})
-        navigation->addPage(label);
+    navigation->addPage(0, tr("Home"));
+    navigation->addPage(1, tr("Subscriptions"));
+    navigation->addPage(4, tr("Server routes"));
+    navigation->addGap();
+    navigation->addPage(2, tr("Settings"));
+    navigation->addPage(3, tr("Iris"));
     auto *chooseSource = new QToolButton(this);
     chooseSource->setObjectName("irisTableAction");
     chooseSource->setText(tr("Subscriptions"));
@@ -572,8 +700,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         auto *fade = new QGraphicsOpacityEffect(page);
         page->setGraphicsEffect(fade);
         auto *anim = new QPropertyAnimation(fade, "opacity", page);
-        anim->setDuration(180);
-        anim->setStartValue(0.80);
+        anim->setDuration(135);
+        anim->setStartValue(0.9);
         anim->setEndValue(1.0);
         anim->setEasingCurve(QEasingCurve::OutCubic);
         connect(anim, &QPropertyAnimation::finished, page, [page, fade] {
@@ -725,7 +853,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         Configs::dataManager->groupsRepo->SetGroupsTabOrder(tabOrder);
         on_tabWidget_currentChanged(ui->tabWidget->tabBar()->currentIndex());
     });
-    // Carries profile names and the exit lookup service's answer; as AutoText a tag on the first line renders it all as HTML.
+    // The exit lookup service can return text that looks like markup.
     ui->label_running->setTextFormat(Qt::PlainText);
     ui->label_running->installEventFilter(this);
     ui->label_inbound->installEventFilter(this);
@@ -974,9 +1102,36 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     profileCards->setSelectionBehavior(QAbstractItemView::SelectRows);
     profileCards->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     profileCards->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    for (auto *view : {static_cast<QAbstractItemView *>(profileCards),
+                       static_cast<QAbstractItemView *>(ui->profilesTableView),
+                       static_cast<QAbstractItemView *>(ui->connections)}) {
+        view->verticalScrollBar()->setProperty("irisSlimScroll", true);
+    }
     profileCards->setUniformItemSizes(true);
+    auto *favoriteHeader = new QLabel(profileTable);
+    favoriteHeader->setObjectName(QStringLiteral("irisFavoriteSection"));
+    favoriteHeader->setTextFormat(Qt::PlainText);
+    favoriteHeader->setStyleSheet(QStringLiteral(
+        "font-weight: 700; color: palette(link); padding: 4px 7px; border-bottom: 1px solid palette(mid);"));
+    favoriteHeader->hide();
+    ui->irisProfileTableLayout->addWidget(favoriteHeader);
+    const auto updateFavoriteHeader = [this, favoriteHeader] {
+        int count = 0;
+        for (int row = 0; row < profilesFilterModel->rowCount(); ++row) {
+            if (!profilesFilterModel->index(row, 0).data(ProfilesTableModel::FavoriteRole).toBool()) break;
+            ++count;
+        }
+        favoriteHeader->setVisible(count > 0);
+        favoriteHeader->setText(tr("★ Favorites · %1").arg(count));
+        favoriteHeader->setToolTip(tr("From all subscriptions. Always above the current list."));
+    };
+    connect(profilesFilterModel, &QAbstractItemModel::modelReset, favoriteHeader, updateFavoriteHeader);
+    connect(profilesFilterModel, &QAbstractItemModel::rowsInserted, favoriteHeader, updateFavoriteHeader);
+    connect(profilesFilterModel, &QAbstractItemModel::rowsRemoved, favoriteHeader, updateFavoriteHeader);
+    connect(profilesFilterModel, &QAbstractItemModel::dataChanged, favoriteHeader, updateFavoriteHeader);
     auto *noProfiles = new QLabel(tr("No profiles in this group"), profileTable);
     noProfiles->setObjectName("irisSectionHint");
+    noProfiles->setAccessibleName(tr("No profiles in this group"));
     noProfiles->setAlignment(Qt::AlignCenter);
     ui->irisProfileTableLayout->addWidget(noProfiles, 1);
     const auto updateEmptyProfiles = [this, noProfiles] {
@@ -985,10 +1140,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     connect(profilesFilterModel, &QAbstractItemModel::modelReset, noProfiles, updateEmptyProfiles);
     connect(profilesFilterModel, &QAbstractItemModel::rowsInserted, noProfiles, updateEmptyProfiles);
     connect(profilesFilterModel, &QAbstractItemModel::rowsRemoved, noProfiles, updateEmptyProfiles);
-    profileCards->setCardDelegate(new IrisRowCard(profileCards, [this, retestingProfile](const QModelIndex &index) {
+    profileCards->setCardDelegate(new IrisRowCard(profileCards, [this, profileCards, retestingProfile](const QModelIndex &index) {
         const auto name = index.siblingAtColumn(ProfilesTableModel::ColName).data().toString();
-        const auto type = index.siblingAtColumn(ProfilesTableModel::ColType).data().toString();
-        const auto address = index.siblingAtColumn(ProfilesTableModel::ColAddress).data().toString();
         const auto latency = index.siblingAtColumn(ProfilesTableModel::ColLatency).data().toString();
         const auto running = runningSnapshot();
         const int id = index.data(ProfilesTableModel::ProfileIdRole).toInt();
@@ -996,13 +1149,61 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         const auto profile = Configs::dataManager->profilesRepo->GetProfile(id);
         const bool testable = profile && profile->outbound && profile->type != QStringLiteral("autoselector");
         const bool busy = *retestingProfile == id;
-        const auto title = name.isEmpty() ? address : name;
-        auto detail = type.isEmpty() ? address : address.isEmpty() ? type : type + QStringLiteral(" · ") + address;
-        if (active && testable) detail.prepend(tr("Connected") + (detail.isEmpty() ? QString() : QStringLiteral(" · ")));
-        const auto pinned = index.data(ProfilesTableModel::PinnedRole).toBool();
+        const bool favorite = index.data(ProfilesTableModel::FavoriteRole).toBool();
+        const bool pinned = index.data(ProfilesTableModel::PinnedRole).toBool();
         const auto badge = testable ? (latency.isEmpty() ? tr("Test") : latency) : active ? tr("Connected") : latency;
-        return IrisRowCard::Data{pinned ? QStringLiteral("★ ") + title : title,
-            detail, badge, active, testable && !busy, busy};
+        const auto titleFor = [pinned, favorite](const QString &title) {
+            return pinned || favorite ? QStringLiteral("★ ") + title : title;
+        };
+        const auto groupText = [profile] {
+            if (profile) {
+                const auto group = Configs::dataManager->groupsRepo->GetGroup(profile->gid);
+                if (group && !group->name.isEmpty()) return tr("Group: %1").arg(group->name.simplified());
+            }
+            return QString();
+        };
+        if (profileCards->presentation() == IrisProfileCards::Mode::Compact) {
+            const auto type = index.siblingAtColumn(ProfilesTableModel::ColType).data().toString();
+            const auto address = index.siblingAtColumn(ProfilesTableModel::ColAddress).data().toString();
+            auto detail = type.isEmpty() ? address : address.isEmpty() ? type : type + QStringLiteral(" · ") + address;
+            if (favorite) {
+                const auto origin = groupText();
+                if (!origin.isEmpty()) detail.prepend(origin + (detail.isEmpty() ? QString() : QStringLiteral(" · ")));
+            }
+            if (active && testable) detail.prepend(tr("Connected") + (detail.isEmpty() ? QString() : QStringLiteral(" · ")));
+            IrisRowCard::Data row{titleFor(name.isEmpty() ? address : name), detail, badge, active, testable && !busy, busy};
+            row.favorite = favorite;
+            return row;
+        }
+        IrisRowCard::Data row{titleFor(IrisLinearLayout::dashboardTitle(name)), {}, badge, active, testable && !busy, busy};
+        row.favorite = favorite;
+        if (profile && profile->outbound) {
+            auto &outbound = *profile->outbound;
+            const auto address = IrisProfileCards::plainAddress(outbound.GetAddress());
+            if (!address.text.isEmpty())
+                row.address = (address.literalIp ? tr("IP: %1") : tr("Host: %1")).arg(address.text);
+            if (name.isEmpty()) row.title = titleFor(address.text.isEmpty() ? tr("Unnamed profile") : address.text);
+            bool portOk = false;
+            const int port = outbound.GetPort().toInt(&portOk);
+            if (portOk && port > 0 && port <= 65535) row.port = tr("Port: %1").arg(port);
+            auto transport = outbound.HasTransport() ? outbound.GetTransport()->type : QString();
+            if (outbound.HasXrayStream()) transport = outbound.GetXrayStream()->network;
+            static const QSet<QString> knownTransports{
+                QStringLiteral("tcp"), QStringLiteral("raw"), QStringLiteral("ws"), QStringLiteral("grpc"),
+                QStringLiteral("http"), QStringLiteral("httpupgrade"), QStringLiteral("xhttp"),
+                QStringLiteral("quic"), QStringLiteral("kcp")};
+            row.protocol = outbound.DisplayType();
+            if (knownTransports.contains(transport)) {
+                auto label = Configs::DisplayTransportName(transport);
+                if (label.isEmpty()) label = QStringLiteral("TCP");
+                if (!row.protocol.isEmpty()) row.protocol += QStringLiteral(" · ");
+                row.protocol += label;
+            }
+        }
+        row.group = groupText();
+        if (active) row.state = tr("Connected");
+        else if (favorite) row.state = tr("Favorite");
+        return row;
     }, true), [this, profileCards, retestingProfile](const QModelIndex &index) {
         if (*retestingProfile >= 0) return;
         const int id = index.data(ProfilesTableModel::ProfileIdRole).toInt();
@@ -1016,6 +1217,21 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
                 if (cards) cards->viewport()->update();
             });
         }, true, [](const std::shared_ptr<Configs::Profile> &) {});
+    });
+    profileCards->setPresentation(initialCardMode);
+    connect(cardModePicker, &QComboBox::currentIndexChanged, profileCards,
+            [this, cardModePicker, profileCards, cardModeSettingsPath, updateCardModeHint](int) {
+        const auto previous = profileCards->presentation();
+        const auto mode = IrisProfileCards::Mode(cardModePicker->currentData().toInt());
+        QSettings store(cardModeSettingsPath, QSettings::IniFormat);
+        if (!IrisProfileCards::saveMode(store, mode)) {
+            const QSignalBlocker blocked(cardModePicker);
+            cardModePicker->setCurrentIndex(cardModePicker->findData(int(previous)));
+            MessageBoxWarning(tr("Iris settings"), tr("Could not save the profile card layout."));
+            return;
+        }
+        profileCards->setPresentation(mode);
+        updateCardModeHint(mode);
     });
     ui->irisProfileTableLayout->addWidget(profileCards, 1);
     const auto syncCards = [this, profileCards, updateEmptyProfiles] {
@@ -1082,6 +1298,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     {
         // A drop position in a filtered list says nothing about the group's real order.
         if (profilesFilterModel->hasActiveFilter()) return;
+        // The favorites prefix is not part of this group's manual order.
+        if (profilesTableModel->favoriteCount() > 0) return;
         const auto group = Configs::dataManager->groupsRepo->CurrentGroup();
         if (group == nullptr) return;
         const auto displayed = group->DisplayedProfiles();

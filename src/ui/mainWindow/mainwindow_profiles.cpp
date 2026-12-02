@@ -2,6 +2,8 @@
 #include "include/ui/mainwindow.h"
 
 #include <QApplication>
+#include <QAction>
+#include "include/ui/utils/IrisFavoriteProfiles.hpp"
 #include <QCheckBox>
 #include <QClipboard>
 #include <QDialog>
@@ -90,9 +92,47 @@ void MainWindow::on_menu_clone_triggered() {
     Subscription::updater()->CloneProfiles(entIDs);
 }
 
+void MainWindow::ensureFavoriteAction() {
+    if (irisFavoriteAction) return;
+    irisFavoriteAction = new QAction(tr("★ Add to favorites"), this);
+    irisFavoriteAction->setObjectName(QStringLiteral("irisToggleFavorite"));
+    irisFavoriteAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+Alt+F")));
+    irisFavoriteAction->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+    irisFavoriteAction->setShortcutVisibleInContextMenu(true);
+    ui->profilesTableView->addAction(irisFavoriteAction);
+    if (auto *cards = findChild<QListView *>(QStringLiteral("irisProfileCards"))) cards->addAction(irisFavoriteAction);
+    ui->menu_server->insertAction(ui->menu_pin, irisFavoriteAction);
+    connect(irisFavoriteAction, &QAction::triggered, this, [this] { toggleGlobalFavorites(get_now_selected_list()); });
+}
+
+void MainWindow::toggleGlobalFavorites(const QList<int> &ids) {
+    if (ids.isEmpty()) return;
+    if (!irisFavoriteIds) irisFavoriteIds = IrisFavorites::load(Configs::GetBasePath());
+    auto updated = *irisFavoriteIds;
+    const bool remove = std::ranges::all_of(ids, [&](int id) { return updated.contains(id); });
+    for (const auto &profile : Configs::dataManager->profilesRepo->GetProfileBatch(ids)) {
+        if (!profile) continue;
+        if (remove) updated.removeAll(profile->id);
+        else if (!updated.contains(profile->id)) updated.append(profile->id);
+    }
+    if (updated == *irisFavoriteIds) return;
+    if (!IrisFavorites::save(Configs::GetBasePath(), updated)) {
+        MessageBoxWarning(software_name, tr("Could not save favorites."));
+        return;
+    }
+    irisFavoriteIds = updated;
+    refresh_proxy_list({}, true);
+}
+
 void MainWindow::refresh_pin_action() {
     const auto group = Configs::dataManager->groupsRepo->CurrentGroup();
     const auto selected = get_now_selected_list();
+    ensureFavoriteAction();
+    const bool allFavorite = irisFavoriteIds && !selected.isEmpty()
+        && std::ranges::all_of(selected, [this](int id) { return irisFavoriteIds->contains(id); });
+    irisFavoriteAction->setText(allFavorite ? tr("★ Remove from favorites") : tr("★ Add to favorites"));
+    ui->menu_pin->setEnabled(group && !selected.isEmpty()
+        && std::ranges::all_of(selected, [&group](int id) { return group->HasProfile(id); }));
     const bool unpin = group != nullptr && !selected.isEmpty()
                        && std::ranges::all_of(selected, [&group](int id) { return group->IsPinned(id); });
     ui->menu_pin->setText(unpin ? tr("Unpin") : tr("Pin to top"));
@@ -101,7 +141,8 @@ void MainWindow::refresh_pin_action() {
 void MainWindow::on_menu_pin_triggered() {
     const auto group = Configs::dataManager->groupsRepo->CurrentGroup();
     const auto selected = get_now_selected_list();
-    if (group == nullptr || selected.isEmpty()) return;
+    if (group == nullptr || selected.isEmpty()
+        || !std::ranges::all_of(selected, [&group](int id) { return group->HasProfile(id); })) return;
 
     QList<int> unpinned;
     if (std::ranges::all_of(selected, [&group](int id) { return group->IsPinned(id); })) {

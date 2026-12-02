@@ -1,11 +1,13 @@
 #include <QStyle>
 #include <QApplication>
+#include <QDir>
 #include <QFile>
 #include <QFont>
 #include <QPalette>
 #include <QColor>
 #include <QMap>
 #include <QScopedValueRollback>
+#include <QSettings>
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
 #include <QStyleHints>
@@ -20,6 +22,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "include/global/Configs.hpp"
 #include "include/ui/setting/ThemeManager.hpp"
 
 #include <QGlobalStatic>
@@ -261,6 +264,80 @@ static QColor selectedFill(const QPalette &pal, const QColor &surface, const QCo
     return blendToward(accent, separate(surface, surface, 1.5), 0.22);
 }
 
+namespace {
+
+struct IrisAccentChoice {
+    const char *key;
+    const char *light;
+    const char *dark;
+};
+
+constexpr std::array irisAccents{
+    IrisAccentChoice{"iris", "", ""}, // Preserve each Iris theme's original purple.
+    IrisAccentChoice{"blue", "#195DA8", "#87B6FF"},
+    IrisAccentChoice{"teal", "#006D74", "#66DDE0"},
+    IrisAccentChoice{"rose", "#982650", "#FF9BC0"},
+    IrisAccentChoice{"amber", "#85500B", "#F9C277"},
+};
+
+const IrisAccentChoice *irisAccentChoice(const QString &key) {
+    const auto it = std::find_if(irisAccents.begin(), irisAccents.end(), [&key](const IrisAccentChoice &choice) {
+        return key == QLatin1String(choice.key);
+    });
+    return it == irisAccents.end() ? nullptr : &*it;
+}
+
+QString irisAppearancePath() {
+    return QDir(Configs::GetBasePath()).filePath(QStringLiteral("iris-appearance.ini"));
+}
+
+QColor irisAccentFor(const IrisAccentChoice &choice, const ThemeColors &colors) {
+    if (!choice.light[0]) return colors.link;
+    const bool light = relLuminance(colors.window) > 0.5;
+    QColor accent(light ? choice.light : choice.dark);
+    for (const QColor &surface : {colors.window, colors.button, colors.base}) {
+        accent = separate(accent, surface, 4.5);
+    }
+    return accent;
+}
+
+} // namespace
+
+QStringList ThemeManager::IrisAccentKeys() {
+    QStringList result;
+    for (const auto &choice : irisAccents) result.append(QString::fromLatin1(choice.key));
+    return result;
+}
+
+QString ThemeManager::GetIrisAccent() const {
+    const QSettings settings(irisAppearancePath(), QSettings::IniFormat);
+    const auto key = settings.value(QStringLiteral("accent")).toString();
+    return irisAccentChoice(key) ? key : QStringLiteral("iris");
+}
+
+QColor ThemeManager::IrisAccentPreview(const QString &key) const {
+    const auto *choice = irisAccentChoice(key);
+    if (!choice) return {};
+    const auto lower = current_theme.toLower();
+    const auto &themes = customThemes();
+    const auto irisTheme = lower.startsWith(QLatin1String("iris")) && themes.contains(lower)
+        ? lower : (relLuminance(qApp->palette().window().color()) > 0.5 ? QStringLiteral("irislight") : QStringLiteral("irisdark"));
+    return irisAccentFor(*choice, themes.value(irisTheme));
+}
+
+bool ThemeManager::SetIrisAccent(const QString &key) {
+    if (!irisAccentChoice(key) || applying) return false;
+    if (GetIrisAccent() == key) return true;
+    QSettings settings(irisAppearancePath(), QSettings::IniFormat);
+    settings.setValue(QStringLiteral("accent"), key);
+    settings.sync();
+    if (settings.status() != QSettings::NoError) return false;
+    // Pass by value here: a signal receiver may inspect the manager's current theme.
+    const QString selectedTheme = current_theme;
+    ApplyTheme(selectedTheme, true);
+    return true;
+}
+
 static ThemeTokens resolveTokens(const QPalette &pal) {
     ThemeTokens t;
     t.surface   = pal.color(QPalette::Active, QPalette::Window);
@@ -415,7 +492,19 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
     const bool linear = lowerTheme == "irislinear";
     const bool leavingCustom = themes.contains(current_theme.toLower());
     const bool enteringCustom = themes.contains(lowerTheme);
-    const auto colors = themes.value(lowerTheme);
+    const auto baseColors = themes.value(lowerTheme);
+    auto colors = baseColors;
+    const bool irisTheme = enteringCustom && lowerTheme.startsWith(QLatin1String("iris"));
+    if (irisTheme) {
+        const auto *choice = irisAccentChoice(GetIrisAccent());
+        if (choice && choice->light[0]) {
+            colors.link = irisAccentFor(*choice, baseColors);
+            const bool light = relLuminance(colors.window) > 0.5;
+            colors.highlight = blendToward(colors.link, colors.window, light ? 0.12 : 0.18);
+            colors.runningRow = colors.highlight;
+            colors.highlightedText = separate(colors.text, colors.highlight, 4.5);
+        }
+    }
 
     QString themeSheet;
     bool windows11Tabs = false;
@@ -423,12 +512,20 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
 
     if (enteringCustom) {
         // The whole palette goes on first, or a colour role leaks from Qt or the previous theme.
-        qApp->setPalette(buildThemePalette(colors));
+        auto palette = buildThemePalette(colors);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+        if (irisTheme) {
+            palette.setColor(QPalette::Active, QPalette::Accent, colors.link);
+            palette.setColor(QPalette::Inactive, QPalette::Accent, colors.link);
+            palette.setColor(QPalette::Disabled, QPalette::Accent, colors.disabledText);
+        }
+#endif
+        qApp->setPalette(palette);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
         // After the palette: Qt darkens a title bar only while the app palette is dark.
         requestColorScheme(colors.windowText.lightness() > colors.window.lightness() ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
 #endif
-        if (lowerTheme.startsWith("iris")) {
+        if (irisTheme) {
             const bool light = lowerTheme == "irislight";
             const bool amoled = lowerTheme == "irisamoled";
             const auto border = linear ? "#3B3D44" : light ? "#DED9E7" : amoled ? "#302938" : "#3D3648";
@@ -485,9 +582,13 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
                 "QCheckBox#checkBox_VPN::indicator:checked, QCheckBox#checkBox_SystemProxy::indicator:checked { background: %2; border-color: %2; }"
                 "QLabel#irisLatencyTitle { font-weight: 700; }"
                 "QLabel#irisLatencyHint { color: palette(placeholder-text); font-size: 11px; }"
-                "QLabel#irisLatencyValue { color: %2; font-weight: 650; }"
+                // Latency values keep their original reading colour; only the controls follow the accent.
+                "QLabel#irisLatencyValue { color: %5; font-weight: 650; }"
                 "QToolButton#irisLatencyRefresh { color: %2; background: transparent; border: 0; font-size: 17px; }"
                 "QToolButton#irisLatencyRefresh:hover, QToolButton#irisLatencyRefresh:focus { border: 1px solid %1; border-radius: 5px; }"
+                "QToolButton#irisLatencyEdit { color: %2; background: palette(button); border: 1px solid %1; border-radius: 4px; padding: 1px 6px; font-weight: 650; }"
+                "QToolButton#irisLatencyEdit:focus { border-color: %2; }"
+                "QLabel#irisLatencyEditorNotice { color: %2; }"
                 "QToolButton#irisLatencyRefresh:disabled { color: palette(placeholder-text); }"
                 "QFrame#irisBottomDivider { border: 0; background: %1; }"
                 "QPushButton[irisPrimary=\"true\"] { background: palette(highlight); color: palette(highlighted-text); border-color: %2; font-weight: 700; }"
@@ -497,7 +598,8 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
                 "QPushButton:disabled { color: palette(placeholder-text); border-color: transparent; }"
                 "QTabBar::tab { border: none; border-bottom: 2px solid transparent; padding: 6px 12px; }"
                 "QTabBar::tab:selected { border-bottom-color: %2; }"
-            ).arg(QString::fromLatin1(border), colors.link.name(), QString::fromLatin1(surface), QString::fromLatin1(statusSurface));
+            ).arg(QString::fromLatin1(border), colors.link.name(), QString::fromLatin1(surface),
+                  QString::fromLatin1(statusSurface), baseColors.link.name());
         } else {
             themeSheet = lowerTheme == "qdarkstyle" ? ReadFileText(":/qdarkstyle/dark/darkstyle.qss")
                                                     : ReadFileText(":/qss/" + lowerTheme + ".css");
@@ -540,8 +642,8 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
             "QLabel#irisProfilesTitle { font-size: 22px; font-weight: 700; }"
             "QFrame#irisServiceRow QLabel { background: transparent; }"
         );
-        tokens.chartSeries[0] = separate(colors.link, colors.window, 3.0);
     }
+    if (irisTheme) tokens.chartSeries[0] = separate(colors.link, colors.window, 3.0);
     QString sheet = themeSheet + overlayStyleSheet(tokens);
     if (windows11Tabs) sheet += windows11TabStyleSheet(qApp->palette(), tokens);
     if (macosPane) sheet += macPaneStyleSheet(tokens);

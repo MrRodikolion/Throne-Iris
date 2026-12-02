@@ -18,7 +18,7 @@ class ProfilesTableModel : public QAbstractTableModel {
     Q_OBJECT
 public:
     // ServiceItemsRole: the test column's QList<ServiceIcons::Item>.
-    enum { ProfileIdRole = Qt::UserRole, PinnedRole, ServiceItemsRole };
+    enum { ProfileIdRole = Qt::UserRole, PinnedRole, ServiceItemsRole, FavoriteRole };
 
     // Persisted as bits in Group::visible_columns; append new columns without renumbering these.
     enum Column {
@@ -73,8 +73,8 @@ public:
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     QVariant headerData(int section, Qt::Orientation orientation, int role = Qt::DisplayRole) const override;
 
-    // The first pinnedCount ids are the group's pinned profiles.
-    void refreshTable(const QList<int> &ids, int pinnedCount, bool mayNeedReset = false);
+    // Global favorites form a prefix, followed by the current group's retained local pins.
+    void refreshTable(const QList<int> &ids, int pinnedCount, bool mayNeedReset = false, int favoriteCount = 0);
 
     void refreshProfileId(int profileId);
 
@@ -85,9 +85,10 @@ public:
 
     bool isStartedRow(int sourceRow) const;
 
+    int favoriteCount() const { return m_favoriteCount; }
     int pinnedCount() const { return m_pinnedCount; }
 
-    bool isPinnedRow(int sourceRow) const { return sourceRow >= 0 && sourceRow < m_pinnedCount; }
+    bool isPinnedRow(int sourceRow) const { return sourceRow >= m_favoriteCount && sourceRow < m_favoriteCount + m_pinnedCount; }
 
     // A pinned row followed by an unpinned one in `index`'s model (this one or a proxy over it): the divider goes under it.
     static bool endsPinnedBlock(const QModelIndex &index);
@@ -111,13 +112,14 @@ signals:
 private:
     void ensureCached(int profileId) const;
     void evictOne() const;
-    void setProfileIds(const QList<int> &ids, int pinnedCount);
+    void setProfileIds(const QList<int> &ids, int pinnedCount, int favoriteCount);
     void setPinnedCount(int count);
     void ensureFilterIndex() const;
     void insertFilterKey(int profileId, FilterKey key) const;
 
     QList<int> m_profileIds;
     int m_pinnedCount = 0;
+    int m_favoriteCount = 0;
     mutable QHash<int, int> id2row;
     mutable QHash<int, std::shared_ptr<Configs::Profile>> m_cache;
     mutable QList<int> m_lruOrder;

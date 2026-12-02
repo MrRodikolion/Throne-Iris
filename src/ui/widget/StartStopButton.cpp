@@ -1,4 +1,5 @@
 #include "include/ui/widget/StartStopButton.hpp"
+#include "include/ui/widget/IrisMotion.hpp"
 
 #include <QContextMenuEvent>
 #include <QEvent>
@@ -38,7 +39,12 @@ StartStopButton::StartStopButton(QWidget *parent) : QToolButton(parent) {
 }
 
 QSize StartStopButton::sizeHint() const {
-    return {qMax(98, fontMetrics().horizontalAdvance(tr("Disconnecting…")) + 14), 76 + fontMetrics().height()};
+    auto captionFont = font();
+    captionFont.setBold(true);
+    const QFontMetrics caption(captionFont, this);
+    const int width = qMax(caption.horizontalAdvance(tr("Disconnecting…")),
+                           qMax(caption.horizontalAdvance(tr("Disconnect")), caption.horizontalAdvance(tr("Connect"))));
+    return {qMax(98, width + 14), 76 + caption.height()};
 }
 
 void StartStopButton::setState(State s) {
@@ -105,9 +111,9 @@ void StartStopButton::applyState(bool animated) {
     const QColor ringTarget = targetRingColor();
 
     if (animated) {
-        animate(m_morphAnim, morphTarget, 300);
-        animate(m_dimAnim, dimTarget, 220);
-        animate(m_ringColorAnim, ringTarget, 320);
+        animate(m_morphAnim, morphTarget, 170);
+        animate(m_dimAnim, dimTarget, 150);
+        animate(m_ringColorAnim, ringTarget, 190);
     } else {
         m_morphAnim->stop();
         m_dimAnim->stop();
@@ -123,7 +129,7 @@ void StartStopButton::applyState(bool animated) {
 
 void StartStopButton::animate(QPropertyAnimation *anim, const QVariant &to, int duration) {
     anim->stop();
-    anim->setDuration(style()->styleHint(QStyle::SH_Widget_Animate, nullptr, this) ? duration : 0);
+    anim->setDuration(IrisMotion::enabled(this) ? duration : 0);
     anim->setEasingCurve(anim == m_pressAnim && to.toReal() == 0.0 ? QEasingCurve::OutBack : QEasingCurve::InOutCubic);
     anim->setStartValue(property(anim->propertyName().constData()));
     anim->setEndValue(to);
@@ -143,7 +149,7 @@ void StartStopButton::setLoopRunning(QPropertyAnimation *anim, bool running) {
 
 void StartStopButton::updateLoops() {
     const bool spinning = m_state == State::Connecting || m_state == State::Disconnecting;
-    setLoopRunning(m_spinAnim, m_shown && spinning && style()->styleHint(QStyle::SH_Widget_Animate, nullptr, this));
+    setLoopRunning(m_spinAnim, m_shown && spinning && IrisMotion::enabled(this));
 }
 
 void StartStopButton::showEvent(QShowEvent *e) {
@@ -176,7 +182,9 @@ void StartStopButton::changeEvent(QEvent *e) {
         case QEvent::ThemeChange:
             // The cached chrome was rendered through the old style/palette.
             m_lockCache = QPixmap();
-            m_ringColor = targetRingColor();
+            // Discard any in-flight transition aiming for the old palette.
+            if (m_ringColorAnim) m_ringColorAnim->stop();
+            setRingColor(targetRingColor());
             break;
         default:
             break;
@@ -185,12 +193,10 @@ void StartStopButton::changeEvent(QEvent *e) {
 }
 
 QColor StartStopButton::idleRingColor() const {
-    return palette().color(QPalette::Link);
+    return palette().color(QPalette::Active, QPalette::Link);
 }
 
 QColor StartStopButton::targetRingColor() const {
-    if (m_state == State::Running || m_state == State::Disconnecting)
-        return palette().color(QPalette::Window).lightness() < 128 ? QColor("#69dcc1") : QColor("#087c68");
     return idleRingColor();
 }
 
@@ -198,9 +204,14 @@ void StartStopButton::paintEvent(QPaintEvent *) {
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     const bool ready = m_state != State::Disabled;
+    const bool running = m_state == State::Running;
     const bool busy = m_state == State::Connecting || m_state == State::Disconnecting;
-    const auto accent = palette().color(QPalette::Link);
-    const auto face = palette().color(underMouse() && ready ? QPalette::Highlight : QPalette::Button);
+    const auto accent = m_ringColor;
+    const auto base = palette().color(QPalette::Button);
+    const qreal solid = ready ? 1. - m_morph : 0.;
+    const qreal tint = ready ? (underMouse() ? .28 : .15) : 0.;
+    const auto solidFace = IrisMotion::mix(accent, palette().color(QPalette::WindowText), underMouse() ? .18 : 0.);
+    const auto face = IrisMotion::mix(IrisMotion::mix(base, accent, tint), solidFace, solid);
     const QPointF c(width() / 2., 34.);
     p.save();
     p.translate(c);
@@ -208,32 +219,41 @@ void StartStopButton::paintEvent(QPaintEvent *) {
     p.translate(-c);
     const QRectF ring(c.x() - 29, c.y() - 29, 58, 58);
     auto outer = accent;
-    outer.setAlphaF(hasFocus() ? .92 : .32 * m_dim);
-    p.setPen(QPen(outer, hasFocus() ? 2.0 : 1.0));
+    outer.setAlphaF(hasFocus() ? 1.0 : .48 * m_dim);
+    p.setPen(QPen(outer, hasFocus() ? 2.4 : 1.0));
     p.setBrush(Qt::NoBrush);
     p.drawEllipse(ring.adjusted(-4, -4, 4, 4));
     auto border = accent;
-    border.setAlphaF(.78 * m_dim);
-    p.setPen(QPen(border, 1.25));
+    border.setAlphaF(.96 * m_dim);
+    p.setPen(QPen(border, running ? 2.8 : ready ? 2.4 : 1.15));
     p.setBrush(face);
     p.drawEllipse(ring);
 
     // Only transitions animate; the actual button, tooltip, keyboard focus and lock remain unchanged.
-    const auto ink = busy ? m_ringColor : accent;
+    const auto ink = solid > .48 ? (qGray(face.rgb()) > 140 ? QColor("#11121a") : Qt::white) : accent;
     p.setOpacity(.44 + .56 * m_dim);
     p.setPen(QPen(ink, 2.2, Qt::SolidLine, Qt::RoundCap));
     p.setBrush(Qt::NoBrush);
     if (busy) {
         p.drawArc(ring.adjusted(5, 5, -5, -5), qRound((90 - 3 * m_spin) * 16), -110 * 16);
     }
-    p.drawArc(QRectF(c.x()-9,c.y()-9,18,18), 125*16, 290*16);
-    p.drawLine(c + QPointF(0,-12), c + QPointF(0,-2));
+    if (running) {
+        p.setBrush(ink);
+        p.setPen(Qt::NoPen);
+        p.drawRoundedRect(QRectF(c.x() - 7, c.y() - 7, 14, 14), 2, 2);
+    } else {
+        p.drawArc(QRectF(c.x()-9,c.y()-9,18,18), 125*16, 290*16);
+        p.drawLine(c + QPointF(0,-12), c + QPointF(0,-2));
+    }
     p.restore();
 
     const auto caption = ready ? actionLabel() : tr("No profile");
-    p.setPen(palette().color(ready ? QPalette::Link : QPalette::PlaceholderText));
-    p.drawText(QRect(3, 69, qMax(0, width()-6), fontMetrics().height()+4), Qt::AlignCenter,
-               fontMetrics().elidedText(caption, Qt::ElideRight, width()-6));
+    auto captionFont = font();
+    captionFont.setBold(ready);
+    p.setFont(captionFont);
+    p.setPen(ready ? palette().color(QPalette::ButtonText) : palette().color(QPalette::PlaceholderText));
+    p.drawText(QRect(3, 69, qMax(0, width()-6), p.fontMetrics().height()+4), Qt::AlignCenter,
+               p.fontMetrics().elidedText(caption, Qt::ElideRight, width()-6));
     if (m_lock != Lock::Hidden) paintLock(p, contentsRect());
 }
 

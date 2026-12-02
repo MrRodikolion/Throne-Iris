@@ -1,3 +1,10 @@
+#### 1.4.5-iris.11
+
+* Desktop: three profile layouts, including a responsive tile grid, and global favorites across subscriptions.
+* Iris appearance: reorganized settings, configurable accent colors, purple by default, and compact accent-colored scrollbars.
+* Home: a clearer connection button, improved profile title wrapping, and shorter interaction animations.
+* Site latency: edit the list of HTTPS targets from the dashboard, with defaults and local persistence.
+
 #### 1.4.5-iris.10
 
 * Desktop: narrow the navigation rail and fit more profiles into the same space.

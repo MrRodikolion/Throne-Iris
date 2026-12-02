@@ -8252,6 +8252,9 @@ Close without saving?</source>
 </context>
 <context>
     <name>MainWindow</name>
+    <message><source>★ Add to favorites</source><translation>★ В избранное</translation></message>
+    <message><source>★ Remove from favorites</source><translation>★ Убрать из избранного</translation></message>
+    <message><source>Could not save favorites.</source><translation>Не удалось сохранить избранное.</translation></message>
     <message>
         <source>Server routes</source>
         <translation>Маршруты</translation>
@@ -10141,6 +10144,126 @@ Error: %2</source>
     <message>
         <source>Open the official Iris releases page instead?</source>
         <translation>Открыть официальную страницу релизов Iris?</translation>
+    </message>
+    <message>
+        <source>Profile card layout</source>
+        <translation>Вид карточек профилей</translation>
+    </message>
+    <message>
+        <source>Compact</source>
+        <translation>Компактный</translation>
+    </message>
+    <message>
+        <source>Detailed</source>
+        <translation>Подробный</translation>
+    </message>
+    <message>
+        <source>Tiles</source>
+        <translation>Плитки</translation>
+    </message>
+    <message>
+        <source>Square cards in an adaptive grid.</source>
+        <translation>Квадратные карточки, число колонок зависит от ширины окна.</translation>
+    </message>
+    <message>
+        <source>More room for the address, protocol and group.</source>
+        <translation>Больше места для адреса, протокола и группы.</translation>
+    </message>
+    <message>
+        <source>A dense list with the name, address and latency.</source>
+        <translation>Плотный список с названием, адресом и задержкой.</translation>
+    </message>
+    <message>
+        <source>Could not save the profile card layout.</source>
+        <translation>Не удалось сохранить вид карточек профилей.</translation>
+    </message>
+    <message>
+        <source>Host: %1</source>
+        <translation>Хост: %1</translation>
+    </message>
+    <message>
+        <source>IP: %1</source>
+        <translation>IP: %1</translation>
+    </message>
+    <message>
+        <source>Port: %1</source>
+        <translation>Порт: %1</translation>
+    </message>
+    <message>
+        <source>Group: %1</source>
+        <translation>Группа: %1</translation>
+    </message>
+    <message>
+        <source>Unnamed profile</source>
+        <translation>Без названия</translation>
+    </message>
+    <message>
+        <source>Appearance</source>
+        <translation>Оформление</translation>
+    </message>
+    <message>
+        <source>Set the desktop accent and choose what appears on Home.</source>
+        <translation>Цвет интерфейса, вид профилей и панели на главной.</translation>
+    </message>
+    <message>
+        <source>Accent color</source>
+        <translation>Акцентный цвет</translation>
+    </message>
+    <message>
+        <source>Iris purple</source>
+        <translation>Ирисовый</translation>
+    </message>
+    <message>
+        <source>Sky blue</source>
+        <translation>Голубой</translation>
+    </message>
+    <message>
+        <source>Teal</source>
+        <translation>Бирюзовый</translation>
+    </message>
+    <message>
+        <source>Rose</source>
+        <translation>Розовый</translation>
+    </message>
+    <message>
+        <source>Amber</source>
+        <translation>Янтарный</translation>
+    </message>
+    <message>
+        <source>Reset accent</source>
+        <translation>Сбросить цвет</translation>
+    </message>
+    <message>
+        <source>Selected profile preview</source>
+        <translation>Образец выделения профиля</translation>
+    </message>
+    <message>
+        <source>Could not save the accent color.</source>
+        <translation>Не удалось сохранить акцентный цвет.</translation>
+    </message>
+    <message>
+        <source>Choose what the main connection button manages.</source>
+        <translation>Автозапуск TUN и правила прямого подключения rudef.</translation>
+    </message>
+    <message>
+        <source>Updates</source>
+        <translation>Обновления</translation>
+    </message>
+    <message>
+        <source>Stable releases are checked using your update preferences.</source>
+        <translation>Проверка обновлений и выбор канала.</translation>
+    </message>
+    <message>
+        <source>★ Favorites · %1</source>
+        <translation>★ Избранное · %1</translation>
+    </message>
+    <message>
+        <source>From all subscriptions. Always above the current list.</source>
+        <translation>Из всех подписок. Всегда выше текущего списка.</translation>
+    </message>
+    <message>
+        <source>Favorite</source>
+        <translation>Избранное</translation>
     </message>
 </context>
 <context>
@@ -17520,6 +17643,74 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>No HTTPS response through the active local proxy.</source>
         <translation>Нет ответа HTTPS через активный локальный прокси.</translation>
+    </message>
+    <message>
+        <source>Edit sites</source>
+        <translation>Редактировать</translation>
+    </message>
+    <message>
+        <source>Previous sites</source>
+        <translation>Предыдущие сайты</translation>
+    </message>
+    <message>
+        <source>Next sites</source>
+        <translation>Следующие сайты</translation>
+    </message>
+    <message>
+        <source>Choose up to %1 HTTPS sites to check through the active profile.</source>
+        <translation>Выберите до %1 HTTPS-сайтов для проверки через активный профиль.</translation>
+    </message>
+    <message>
+        <source>Sites to check</source>
+        <translation>Сайты для проверки</translation>
+    </message>
+    <message>
+        <source>Site name</source>
+        <translation>Название сайта</translation>
+    </message>
+    <message>
+        <source>HTTPS URL</source>
+        <translation>HTTPS-адрес</translation>
+    </message>
+    <message>
+        <source>Add site</source>
+        <translation>Добавить сайт</translation>
+    </message>
+    <message>
+        <source>Remove selected</source>
+        <translation>Удалить выбранное</translation>
+    </message>
+    <message>
+        <source>Restore defaults</source>
+        <translation>Вернуть стандартный список</translation>
+    </message>
+    <message>
+        <source>No sites selected. Saving disables these checks.</source>
+        <translation>Список пуст. После сохранения проверки отключатся.</translation>
+    </message>
+    <message>
+        <source>Enter a site name (1–80 characters).</source>
+        <translation>Введите название сайта (1–80 символов).</translation>
+    </message>
+    <message>
+        <source>Enter an HTTPS website URL without credentials or a custom port.</source>
+        <translation>Введите HTTPS-адрес сайта без логина, пароля или нестандартного порта.</translation>
+    </message>
+    <message>
+        <source>This URL is already on the list.</source>
+        <translation>Этот адрес уже есть в списке.</translation>
+    </message>
+    <message>
+        <source>Row %1: %2</source>
+        <translation>Строка %1: %2</translation>
+    </message>
+    <message>
+        <source>Could not save the list. Your changes have not been applied.</source>
+        <translation>Не удалось сохранить список. Изменения не применены.</translation>
+    </message>
+    <message>
+        <source>No sites selected.</source>
+        <translation>Список сайтов пуст.</translation>
     </message>
 </context>
 <context>

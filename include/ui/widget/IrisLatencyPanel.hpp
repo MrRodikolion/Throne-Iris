@@ -3,6 +3,8 @@
 #include <QNetworkProxy>
 #include <array>
 
+#include "include/ui/widget/IrisLatencyTargets.hpp"
+
 class QLabel;
 class QNetworkAccessManager;
 class QNetworkReply;
@@ -21,17 +23,30 @@ protected:
 private:
     void refresh();
     void discard();
+    void editTargets();
+    void applyTargets(const IrisLatencyTargets::Sites &targets);
+    void renderPage();
     void renderInactive();
-    void setValue(std::size_t i, const QString &value, const QString &detail = {});
-    static constexpr std::size_t TargetCount = 5;
-    std::array<QLabel *, TargetCount> values_{};
-    std::array<QNetworkReply *, TargetCount> replies_{};
+    void setValue(qsizetype i, const QString &value, const QString &detail = {});
+    bool canProbe() const;
+
+    static constexpr qsizetype PageSize = 5;
+    struct Value { QString text = QStringLiteral("—"); QString detail; };
+    IrisLatencyTargets::Sites targets_;
+    QList<Value> results_;
+    QList<QNetworkReply *> replies_;
+    std::array<QLabel *, PageSize> names_{};
+    std::array<QLabel *, PageSize> values_{};
     QNetworkAccessManager *manager_;
     QTimer *timer_;
     QToolButton *refresh_;
+    QToolButton *previous_;
+    QToolButton *next_;
     QLabel *subtitle_;
+    QLabel *pageIndicator_;
     QNetworkProxy proxy_;
     int profileId_ = -1;
     bool mixedInbound_ = false;
     quint64 revision_ = 0;
+    qsizetype page_ = 0;
 };

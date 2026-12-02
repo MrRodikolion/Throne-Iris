@@ -6,6 +6,7 @@
 #include <QHash>
 #include <QIcon>
 #include <QStyle>
+#include <QStringList>
 
 #include <array>
 
@@ -41,6 +42,12 @@ public:
 
     void ApplyTheme(const QString &theme, bool force = false);
     int paneCornerRadius() const { return m_paneCornerRadius; }
+
+    // Stable, untranslated IDs. Iris themes share the saved accent; native themes keep their own colours.
+    static QStringList IrisAccentKeys();
+    QString GetIrisAccent() const;
+    QColor IrisAccentPreview(const QString &key) const;
+    bool SetIrisAccent(const QString &key);
 
     // QStyle::standardIcon loads from the system on every call: about 9 ms for a message box icon on Windows.
     QIcon standardIcon(QStyle::StandardPixmap pixmap);
