@@ -1,7 +1,7 @@
 #pragma once
 
 #include <QButtonGroup>
-#include <QHBoxLayout>
+#include <QVBoxLayout>
 #include <QPainter>
 #include <QPainterPath>
 #include <QToolButton>
@@ -99,11 +99,11 @@ class IrisNavigation final : public QWidget {
     };
 
 public:
-    explicit IrisNavigation(QWidget *parent) : QWidget(parent), group_(new QButtonGroup(this)), layout_(new QHBoxLayout(this)) {
+    explicit IrisNavigation(QWidget *parent) : QWidget(parent), group_(new QButtonGroup(this)), layout_(new QVBoxLayout(this)) {
         setObjectName(QStringLiteral("irisNavigation"));
-        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        setFixedHeight(57);
-        setMaximumWidth(610);
+        setFixedWidth(94);
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+        layout_->setAlignment(Qt::AlignTop);
         layout_->setContentsMargins(0, 0, 0, 0);
         layout_->setSpacing(2);
     }
@@ -113,7 +113,7 @@ public:
         auto *button = new Button(index, label, this);
         button->setObjectName(QStringLiteral("irisNavigationPage%1").arg(index));
         group_->addButton(button, index);
-        layout_->addWidget(button, 1);
+        layout_->addWidget(button);
         if (index == 0) button->setChecked(true);
     }
 
@@ -125,5 +125,5 @@ public:
 
 private:
     QButtonGroup *group_;
-    QHBoxLayout *layout_;
+    QVBoxLayout *layout_;
 };

@@ -1,3 +1,9 @@
+#### 1.4.5-iris.9
+
+* New Linear workspace for desktop: navigation on the left, profiles in the main area, connection and monitoring on the right.
+* Linear is the default palette for fresh installs. Existing Light, Dark and AMOLED choices remain available.
+* Double-clicking a profile card connects or switches to it. The context menu still edits the profile; the latency badge still only retests it.
+
 #### 1.4.5-iris.8
 
 * Windows: distinguish GitHub update rate limits from other HTTP 403 denials and offer to open the official Iris releases page instead.

@@ -342,6 +342,7 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     ui->log_font_size->setCurrentText(Int2String(logFontSize > 0 ? logFontSize : qApp->font().pointSize()));
     CACHE.shownLogFontSize = ui->log_font_size->currentText().toInt();
     ui->theme->clear();
+    ui->theme->addItem(QStringLiteral("Linear"), "IrisLinear");
     ui->theme->addItem(tr("Light"), "IrisLight");
     ui->theme->addItem(tr("Dark"), "IrisDark");
     ui->theme->addItem(QStringLiteral("AMOLED"), "IrisAmoled");

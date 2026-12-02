@@ -35,14 +35,16 @@ int main(int argc, char **argv) {
         navigation.addPage(label);
     assert(navigation.group()->checkedId() == 0);
     navigation.show();
-    for (int width : {365, 470, 610}) {
-        navigation.resize(width, 68);
+    for (int height : {360, 580, 780}) {
+        navigation.resize(94, height);
+        assert(navigation.width() == 94);
         app.processEvents();
         QRect last;
         for (int i = 0; i < 5; ++i) {
             auto *button = navigation.group()->button(i);
             assert(button && button->isVisible() && navigation.rect().contains(button->geometry()));
             assert(!last.intersects(button->geometry()));
+            assert(last.isNull() || last.top() < button->geometry().top());
             last = button->geometry();
             QTest::mouseClick(button, Qt::LeftButton);
             assert(navigation.group()->checkedId() == i);

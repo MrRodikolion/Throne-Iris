@@ -187,6 +187,15 @@ static const QMap<QString, ThemeColors> &customThemes() {
             .placeholder = "#B6AFC5", .disabledText = "#B6AFC5", .runningRow = "#1C142B",
         };
 
+        m["irislinear"] = {
+            .window = "#010102", .windowText = "#F2F3F7",
+            .base = "#121315", .alternateBase = "#010102", .text = "#F2F3F7",
+            .button = "#121315", .buttonText = "#F2F3F7", .brightText = "#F2F3F7",
+            .highlight = "#202232", .highlightedText = "#F2F3F7", .link = "#7B7FE8",
+            .tooltipBase = "#121315", .tooltipText = "#F2F3F7",
+            .placeholder = "#A6A7AA", .disabledText = "#A6A7AA", .runningRow = "#202232",
+        };
+
         return m;
     }();
     return themes;
@@ -403,9 +412,10 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
 
     const auto lowerTheme = theme.toLower();
     const auto &themes = customThemes();
+    const bool linear = lowerTheme == "irislinear";
     const bool leavingCustom = themes.contains(current_theme.toLower());
     const bool enteringCustom = themes.contains(lowerTheme);
-    const ThemeColors colors = themes.value(lowerTheme);
+    const auto colors = themes.value(lowerTheme);
 
     QString themeSheet;
     bool windows11Tabs = false;
@@ -421,9 +431,9 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
         if (lowerTheme.startsWith("iris")) {
             const bool light = lowerTheme == "irislight";
             const bool amoled = lowerTheme == "irisamoled";
-            const auto border = light ? "#DED9E7" : amoled ? "#302938" : "#3D3648";
-            const auto surface = light ? "#FFFFFF" : amoled ? "#0C0A10" : "#201D27";
-            const auto statusSurface = light ? "#F3EFF9" : amoled ? "#130D1C" : "#292335";
+            const auto border = linear ? "#3B3D44" : light ? "#DED9E7" : amoled ? "#302938" : "#3D3648";
+            const auto surface = linear ? "#121315" : light ? "#FFFFFF" : amoled ? "#0C0A10" : "#201D27";
+            const auto statusSurface = linear ? "#1D1E2B" : light ? "#F3EFF9" : amoled ? "#130D1C" : "#292335";
             themeSheet = QStringLiteral(
                 "QWidget { background-color: palette(window); color: palette(window-text); }"
                 "QMenuBar, QMenu, QToolBar, QHeaderView::section { background: palette(button); }"
@@ -521,6 +531,16 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
         tokens.runningMark = colors.link;
         const QColor light = Qt::white, dark(0x1E, 0x1E, 0x1E);
         tokens.onRunningMark = contrastRatio(light, colors.link) >= contrastRatio(dark, colors.link) ? light : dark;
+    }
+    if (linear) {
+        themeSheet += QStringLiteral(
+            "QFrame[irisMonitorTile=\"true\"] { border-radius: 4px; }"
+            "QFrame#irisSettingsCard, QFrame#irisAdvancedActions { border-radius: 6px; }"
+            "QListView#irisProfileCards { background: #121315; }"
+            "QLabel#irisProfilesTitle { font-size: 22px; font-weight: 700; }"
+            "QFrame#irisServiceRow QLabel { background: transparent; }"
+        );
+        tokens.chartSeries[0] = separate(colors.link, colors.window, 3.0);
     }
     QString sheet = themeSheet + overlayStyleSheet(tokens);
     if (windows11Tabs) sheet += windows11TabStyleSheet(qApp->palette(), tokens);

@@ -1,6 +1,7 @@
 #include "include/ui/mainwindow.h"
 #include "include/ui/widget/IrisServerRoutesPage.hpp"
 #include "include/ui/widget/IrisNavigation.hpp"
+#include "include/ui/widget/IrisLinearLayout.hpp"
 
 #include "include/ui/mainWindow/MainWindowInternal.h"
 #include "include/engine/EngineHost.h"
@@ -125,7 +126,7 @@ static bool themeUsesDarkLog(const QString &theme) {
     if (lower == "irislight" || lower.contains("vista") || lower.contains("flatgray") || lower.contains("lightblue") || lower.contains("softpink")) {
         return false;
     }
-    if (lower == "irisdark" || lower == "irisamoled" || lower.contains("qdarkstyle") || lower.contains("blacksoft")) {
+    if (lower == "irislinear" || lower == "irisdark" || lower == "irisamoled" || lower.contains("qdarkstyle") || lower.contains("blacksoft")) {
         return true;
     }
     return isDarkMode();
@@ -231,8 +232,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     UrlScheme_RegisterIfNeeded();
 
     auto &theme = Configs::dataManager->settingsRepo->theme;
-    if (theme != "IrisLight" && theme != "IrisDark" && theme != "IrisAmoled") {
-        theme = "IrisLight";
+    if (theme != "IrisLight" && theme != "IrisDark" && theme != "IrisAmoled" && theme != "IrisLinear") {
+        theme = "IrisLinear";
     }
     themeManager()->ApplyTheme(Configs::dataManager->settingsRepo->theme);
     ui->setupUi(this);
@@ -243,18 +244,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     auto *home = new QWidget(pages);
     home->setObjectName("irisHomePage");
     auto *homeLayout = new QVBoxLayout(home);
-    homeLayout->setContentsMargins(0, 0, 0, 0);
-    homeLayout->setSpacing(10);
-    auto *profileSplit = new QSplitter(Qt::Horizontal, home);
-    profileSplit->setObjectName("irisProfilesSplit");
-    profileSplit->setChildrenCollapsible(false);
-    profileSplit->setHandleWidth(8);
-    auto *leftPane = new QWidget(profileSplit);
-    leftPane->setObjectName("irisConnectionPane");
-    leftPane->setMinimumWidth(362);
-    auto *leftLayout = new QVBoxLayout(leftPane);
-    leftLayout->setContentsMargins(0, 0, 0, 0);
-    leftLayout->setSpacing(7);
+    homeLayout->setContentsMargins(9, 5, 9, 0);
+    homeLayout->setSpacing(0);
     auto *profileSidebar = new QFrame(pages);
     profileSidebar->setObjectName("irisProfileSidebar");
     auto *profileTable = new QFrame(ui->irisProfilesPane);
@@ -282,13 +273,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     profileActions->addWidget(ui->irisAddSource);
     profileActions->addStretch();
     ui->irisProfilesLayout->addWidget(profileTable, 1);
-    profileSplit->addWidget(leftPane);
-    profileSplit->addWidget(ui->irisProfilesPane);
-    profileSplit->setStretchFactor(0, 3);
-    profileSplit->setStretchFactor(1, 2);
-    profileSplit->setSizes({660, 440});
-    homeLayout->addWidget(profileSplit, 1);
-
     auto *settingsPage = new QWidget(pages);
     settingsPage->setObjectName("irisSettingsPage");
     auto *settingsOuter = new QHBoxLayout(settingsPage);
@@ -301,11 +285,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     settingsLayout->setContentsMargins(0, 0, 0, 0);
     settingsLayout->setSpacing(10);
 
-    auto *homeHeading = new QLabel(tr("Connection"), leftPane);
-    homeHeading->setObjectName("irisDashboardTitle");
-    leftLayout->addWidget(homeHeading);
-
-    auto *dashboard = new QFrame(leftPane);
+    auto *dashboard = new QFrame(home);
     dashboard->setObjectName("irisDashboard");
     dashboard->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     auto *dashboardLayout = new QHBoxLayout(dashboard);
@@ -355,13 +335,14 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     entry->addLayout(connectRow);
     dashboardLayout->addLayout(entry, 1);
     dashboardLayout->addWidget(ui->toolButton_startstop, 0, Qt::AlignVCenter);
-    leftLayout->addWidget(dashboard);
-    leftLayout->addWidget(new IrisLatencyPanel(leftPane));
-
-    leftLayout->addWidget(ui->splitter, 1);
+    auto *latencyPanel = new IrisLatencyPanel(home);
+    auto *statusStrip = new QWidget(home);
+    auto *monitor = ui->splitter;
+    auto *profiles = ui->irisProfilesPane;
     ui->verticalLayout_3->removeItem(ui->horizontalLayout);
     ui->horizontalLayout->setParent(nullptr);
-    leftLayout->addLayout(ui->horizontalLayout);
+    statusStrip->setLayout(ui->horizontalLayout);
+    homeLayout->addWidget(IrisLinearLayout::attach(home, dashboard, latencyPanel, monitor, statusStrip, profiles), 1);
     ui->profilesTableView->setShowGrid(false);
 
     auto *settingsHero = new QFrame(settingsContent);
@@ -592,17 +573,17 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
             });
         }
     });
-    ui->verticalLayout_3->insertWidget(0, pages, 1);
-    auto *navigationRow = new QHBoxLayout;
-    navigationRow->setContentsMargins(0, 0, 0, 0);
-    navigationRow->addStretch(1);
-    navigationRow->addWidget(navigation, 20);
-    navigationRow->addStretch(1);
-    auto *footerDivider = new QFrame(ui->centralwidget);
-    footerDivider->setObjectName("irisBottomDivider");
-    footerDivider->setFixedHeight(1);
-    ui->verticalLayout_3->addWidget(footerDivider);
-    ui->verticalLayout_3->addLayout(navigationRow);
+    auto *pageArea = new QWidget(ui->centralwidget);
+    auto *pageRow = new QHBoxLayout(pageArea);
+    pageRow->setContentsMargins(0, 0, 0, 0);
+    pageRow->setSpacing(6);
+    auto *railDivider = new QFrame(pageArea);
+    railDivider->setObjectName("irisBottomDivider");
+    railDivider->setFixedWidth(1);
+    pageRow->addWidget(navigation);
+    pageRow->addWidget(railDivider);
+    pageRow->addWidget(pages, 1);
+    ui->verticalLayout_3->insertWidget(0, pageArea, 1);
     ui->verticalLayout_3->setStretch(0, 1);
 
     ui->stats_widget->setAutoFillBackground(false);
@@ -1035,7 +1016,20 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     ui->irisProfileTableHeader->addWidget(profileDisplay);
     ui->tabWidget->hide();
     syncCards();
-    connect(profileCards, &QListView::doubleClicked, this, &MainWindow::on_profilesTableView_doubleClicked);
+    connect(profileCards, &QListView::doubleClicked, this, [this, connectIrisProfile](const QModelIndex &index) {
+        bool ok = false;
+        const int id = index.data(ProfilesTableModel::ProfileIdRole).toInt(&ok);
+        if (!index.isValid() || !ok || id < 0) return;
+        if (select_mode) {
+            finish_select_mode(id);
+            return;
+        }
+        const auto state = connection()->connectionState();
+        if (state == ConnectionState::Stopping || state == ConnectionState::Connecting) return;
+        const auto running = runningSnapshot();
+        if (running && running->id == id) return; // Double-clicking the active profile never disconnects it.
+        connectIrisProfile(id); // Reuse the same switching and auto-TUN path as Connect to fastest.
+    });
     profileCards->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(profileCards, &QListView::customContextMenuRequested, this, [this, profileCards](const QPoint &pos) {
         showProfilesMenuAt(profileCards->indexAt(pos), profileCards->viewport()->mapToGlobal(pos));
