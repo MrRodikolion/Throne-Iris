@@ -10265,6 +10265,74 @@ Error: %2</source>
         <source>Favorite</source>
         <translation>Избранное</translation>
     </message>
+    <message>
+        <source>Direct bypass</source>
+        <translation>Напрямую</translation>
+    </message>
+    <message>
+        <source>Apps, domains and IPs on this list bypass the VPN. Edit the list in Iris settings. Existing rules keep priority; full custom configurations are not supported.</source>
+        <translation>Приложения, домены и IP из списка идут мимо VPN. Список можно изменить в настройках Iris. Обычные правила имеют приоритет; готовые пользовательские конфигурации не поддерживаются.</translation>
+    </message>
+    <message>
+        <source>Enable direct bypass</source>
+        <translation>Включить обход VPN</translation>
+    </message>
+    <message>
+        <source>Applications, domains and IPs on this list bypass the VPN. Existing routing rules take priority.</source>
+        <translation>Приложения, домены и IP из списка идут мимо VPN. Обычные правила маршрутизации имеют приоритет.</translation>
+    </message>
+    <message>
+        <source>Edit bypass rules…</source>
+        <translation>Изменить список…</translation>
+    </message>
+    <message>
+        <source>The bypass list changed while this editor was open. Open it again to edit the latest list.</source>
+        <translation>Список изменился, пока редактор был открыт. Откройте его заново, чтобы увидеть актуальные правила.</translation>
+    </message>
+    <message>
+        <source>Application</source>
+        <translation>Приложение</translation>
+    </message>
+    <message>
+        <source>Domain</source>
+        <translation>Домен</translation>
+    </message>
+    <message>
+        <source>IP address</source>
+        <translation>IP-адрес</translation>
+    </message>
+    <message>
+        <source>Already in Direct bypass: %1</source>
+        <translation>Уже в списке «Напрямую»: %1</translation>
+    </message>
+    <message>
+        <source>Added to Direct bypass: %1</source>
+        <translation>Добавлено в список «Напрямую»: %1</translation>
+    </message>
+    <message>
+        <source>Saved %1. Turn on Direct bypass to use this rule.</source>
+        <translation>Сохранено: %1. Включите «Напрямую», чтобы правило заработало.</translation>
+    </message>
+    <message>
+        <source>Add to Direct bypass</source>
+        <translation>Добавить в «Напрямую»</translation>
+    </message>
+    <message>
+        <source>Existing routing rules take priority.</source>
+        <translation>Действующие правила маршрутизации имеют приоритет.</translation>
+    </message>
+    <message>
+        <source>Direct bypass is off. The rule is saved but not used yet.</source>
+        <translation>«Напрямую» выключено. Правило сохранится, но пока не действует.</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
+    </message>
+    <message>
+        <source>%1 (already added)</source>
+        <translation>%1 (уже добавлено)</translation>
+    </message>
 </context>
 <context>
     <name>OtpItem</name>
@@ -12120,6 +12188,22 @@ Throne продолжает попытки в фоне; перезапуск Thr
     <message>
         <source>Extra Core</source>
         <translation>Доп. ядро</translation>
+    </message>
+    <message>
+        <source>Enter an executable name or an absolute path.</source>
+        <translation>Введите имя исполняемого файла или полный путь к нему.</translation>
+    </message>
+    <message>
+        <source>Enter a domain such as example.com, without a URL or port.</source>
+        <translation>Введите домен, например example.com, без протокола, пути и порта.</translation>
+    </message>
+    <message>
+        <source>Enter an IPv4, IPv6, or CIDR range. A range covering all addresses is not allowed.</source>
+        <translation>Введите IPv4, IPv6 или диапазон CIDR. Диапазон всех адресов недопустим.</translation>
+    </message>
+    <message>
+        <source>The saved direct bypass list could not be read.</source>
+        <translation>Не удалось прочитать сохранённый список «Напрямую».</translation>
     </message>
 </context>
 <context>
@@ -16692,6 +16776,10 @@ Remove that endpoint from this routing profile as well?</source>
         <source>Route Lookup</source>
         <translation>Поиск маршрута</translation>
     </message>
+    <message>
+        <source>Direct bypass</source>
+        <translation>Напрямую</translation>
+    </message>
 </context>
 <context>
     <name>ProcessPicker</name>
@@ -17812,8 +17900,8 @@ Remove that endpoint from this routing profile as well?</source>
         <translation>Правил пока нет. Добавьте правило, чтобы направить трафик через выбранный сервер.</translation>
     </message>
     <message>
-        <source>Pin apps, domains or IPs to a server regardless of the main connection. Explicit routing rules and safety gates take priority, then this list (top to bottom), then rudef. Only traffic entering Throne is affected; use TUN for apps that ignore the system proxy. Changes reconnect an active session.</source>
-        <translation>Выберите отдельный сервер для приложений, доменов или IP. Сначала действуют явные правила и ограничения безопасности, затем этот список сверху вниз, потом rudef. Если приложение не использует системный прокси, включите TUN. При изменении правил активное соединение перезапустится.</translation>
+        <source>Pin apps, domains or IPs to a server regardless of the main connection. Explicit routing rules and safety gates take priority, then this list (top to bottom), then Direct bypass. Only traffic entering Throne is affected; use TUN for apps that ignore the system proxy. Changes reconnect an active session.</source>
+        <translation>Выберите отдельный сервер для приложений, доменов или IP. Сначала действуют явные правила и ограничения безопасности, затем этот список сверху вниз, потом «Напрямую». Если приложение не использует системный прокси, включите TUN. При изменении правил активное соединение перезапустится.</translation>
     </message>
     <message>
         <source>Add rule</source>
@@ -17882,6 +17970,109 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>Choose an existing fixed profile supported as a routing outbound.</source>
         <translation>Выберите существующий фиксированный профиль, поддерживающий маршрутизацию.</translation>
+    </message>
+</context>
+<context>
+    <name>IrisDirectRulesEditor</name>
+    <message>
+        <source>Direct bypass rules</source>
+        <translation>Что подключается напрямую</translation>
+    </message>
+    <message>
+        <source>Apps, domains and IP addresses on this list bypass the VPN. Existing routing rules and server assignments still take priority.</source>
+        <translation>Приложения, домены и IP из списка идут мимо VPN. Обычные правила маршрутизации и явно назначенные серверы имеют приоритет.</translation>
+    </message>
+    <message>
+        <source>Direct bypass is off. You can edit the list now; it starts applying when you turn the switch on.</source>
+        <translation>Обход VPN выключен. Список можно изменить сейчас, но правила начнут действовать только после включения.</translation>
+    </message>
+    <message>
+        <source>Include the built-in list of Russian services</source>
+        <translation>Использовать встроенный список российских сервисов</translation>
+    </message>
+    <message>
+        <source>Apps</source>
+        <translation>Приложения</translation>
+    </message>
+    <message>
+        <source>Executable name or full path</source>
+        <translation>Имя файла или полный путь</translation>
+    </message>
+    <message>
+        <source>Examples: browser.exe or C:\Apps\browser.exe.</source>
+        <translation>Например: browser.exe или C:\Apps\browser.exe.</translation>
+    </message>
+    <message>
+        <source>Domains</source>
+        <translation>Домены</translation>
+    </message>
+    <message>
+        <source>Domain name</source>
+        <translation>Имя домена</translation>
+    </message>
+    <message>
+        <source>Example: example.org also matches its subdomains. Enter a domain, not a URL.</source>
+        <translation>Например, example.org включает и его поддомены. Введите домен, а не ссылку.</translation>
+    </message>
+    <message>
+        <source>IP addresses</source>
+        <translation>IP-адреса</translation>
+    </message>
+    <message>
+        <source>IP address or CIDR range</source>
+        <translation>IP-адрес или диапазон CIDR</translation>
+    </message>
+    <message>
+        <source>Examples: 192.0.2.10, 192.0.2.0/24 or 2001:db8::/32.</source>
+        <translation>Например: 192.0.2.10, 192.0.2.0/24 или 2001:db8::/32.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Обновить</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Добавить</translation>
+    </message>
+    <message>
+        <source>This entry is already on the list.</source>
+        <translation>Эта запись уже есть в списке.</translation>
+    </message>
+    <message>
+        <source>Search built-in domains</source>
+        <translation>Поиск по встроенным доменам</translation>
+    </message>
+    <message>
+        <source>Built-in domains</source>
+        <translation>Встроенные домены</translation>
+    </message>
+    <message>
+        <source>The built-in domain list is unavailable.</source>
+        <translation>Встроенный список доменов недоступен.</translation>
+    </message>
+    <message>
+        <source>Built-in list</source>
+        <translation>Встроенный список</translation>
+    </message>
+    <message>
+        <source>New entry</source>
+        <translation>Новая запись</translation>
+    </message>
+    <message>
+        <source>Remove selected</source>
+        <translation>Удалить выбранное</translation>
+    </message>
+    <message>
+        <source>Browse…</source>
+        <translation>Обзор…</translation>
+    </message>
+    <message>
+        <source>Choose an executable</source>
+        <translation>Выберите файл приложения</translation>
+    </message>
+    <message>
+        <source>Uncheck a domain to exclude it and its subdomains from the built-in list. Personal rules still apply.</source>
+        <translation>Снимите галочку, чтобы исключить домен и его поддомены из встроенного списка. Личные правила продолжат действовать.</translation>
     </message>
 </context>
 </TS>

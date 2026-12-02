@@ -2,6 +2,7 @@
 #include "include/ui/widget/IrisServerRoutesPage.hpp"
 #include "include/ui/widget/IrisNavigation.hpp"
 #include "include/ui/widget/IrisLinearLayout.hpp"
+#include "include/ui/widget/IrisDirectRulesEditor.hpp"
 
 #include "include/ui/mainWindow/MainWindowInternal.h"
 #include "include/engine/EngineHost.h"
@@ -98,6 +99,7 @@
 #endif
 #include <QFileDialog>
 #include <QToolButton>
+#include <QPushButton>
 #include <QTextBrowser>
 #include <include/global/HTTPRequestHelper.hpp>
 #include "include/global/DeviceDetailsHelper.hpp"
@@ -310,9 +312,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     ui->toolButton_startstop->setFixedSize(ui->toolButton_startstop->sizeHint());
     auto *connectRow = new QHBoxLayout;
     connectRow->setSpacing(8);
-    auto *ruDef = new QCheckBox(QStringLiteral("rudef"), dashboard);
+    auto *ruDef = new QCheckBox(tr("Direct bypass"), dashboard);
     ruDef->setObjectName(QStringLiteral("irisRuDefSwitch"));
-    ruDef->setToolTip(tr("Selected services use a direct connection without the VPN. Existing rules keep priority. Not available for full custom configurations."));
+    ruDef->setToolTip(tr("Apps, domains and IPs on this list bypass the VPN. Edit the list in Iris settings. Existing rules keep priority; full custom configurations are not supported."));
     const auto syncRuDef = [ruDef] {
         const QSignalBlocker blocker(ruDef);
         ruDef->setChecked(Configs::dataManager->settingsRepo->iris_rudef_enabled);
@@ -328,7 +330,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
             [checked](Configs::SettingsValues &values) { values.iris_rudef_enabled = checked; }, {}, &result);
         syncRuDef();
         if (error) {
-            MessageBoxWarning(QStringLiteral("rudef"), error->message);
+            MessageBoxWarning(tr("Direct bypass"), error->message);
         } else if (result.restartNeeded) {
             connection()->applyPendingRestart();
         }
@@ -520,10 +522,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         auto *heading = new QLabel(title, section);
         heading->setStyleSheet(QStringLiteral("font-weight: 700; font-size: 15px;"));
         content->addWidget(heading);
-        auto *caption = new QLabel(description, section);
-        caption->setWordWrap(true);
-        caption->setObjectName(QStringLiteral("irisSectionHint"));
-        content->addWidget(caption);
+        if (!description.isEmpty()) {
+            auto *caption = new QLabel(description, section);
+            caption->setWordWrap(true);
+            caption->setObjectName(QStringLiteral("irisSectionHint"));
+            content->addWidget(caption);
+        }
         irisLayout->addWidget(section);
         return content;
     };
@@ -636,7 +640,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     addIrisOption(irisOptions, tr("Show connections on Home"), &Configs::SettingsValues::iris_show_connections);
     addIrisOption(irisOptions, tr("Show traffic graph on Home"), &Configs::SettingsValues::iris_show_traffic);
     auto *connectionOptions = addSection(tr("Connection"), tr("Choose what the main connection button manages."));
-    auto *routingOption = new QCheckBox(QStringLiteral("rudef"), connectionOptions->parentWidget());
+    auto *directOptions = addSection(tr("Direct bypass"), {});
+    auto *routingOption = new QCheckBox(tr("Enable direct bypass"), directOptions->parentWidget());
     routingOption->setProperty("irisOption", true);
     routingOption->setToolTip(ruDef->toolTip());
     const auto syncRouting = [routingOption] {
@@ -653,7 +658,38 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         ruDef->setChecked(enabled);
         syncRouting();
     });
-    connectionOptions->addWidget(routingOption);
+    directOptions->addWidget(routingOption);
+    auto *directHint = new QLabel(tr("Applications, domains and IPs on this list bypass the VPN. Existing routing rules take priority."),
+                                  directOptions->parentWidget());
+    directHint->setObjectName(QStringLiteral("irisSectionHint"));
+    directHint->setWordWrap(true);
+    directOptions->addWidget(directHint);
+    auto *editDirect = new QPushButton(tr("Edit bypass rules…"), directOptions->parentWidget());
+    editDirect->setObjectName(QStringLiteral("irisEditDirectBypass"));
+    directOptions->addWidget(editDirect, 0, Qt::AlignLeft);
+    connect(editDirect, &QPushButton::clicked, this, [this] {
+        auto *repo = Configs::dataManager->settingsRepo.get();
+        const Configs::SettingsValues snapshot = *repo;
+        Configs::IrisRuDef::Rules rules;
+        if (const auto error = Configs::IrisRuDef::decode(snapshot.iris_rudef_rules, rules); !error.isEmpty()) {
+            MessageBoxWarning(tr("Direct bypass"), error);
+            return;
+        }
+        IrisDirectRulesEditor dialog(rules, snapshot.iris_rudef_enabled, this);
+        if (dialog.exec() != QDialog::Accepted) return;
+        const auto before = Configs::IrisRuDef::encode(rules);
+        const auto after = Configs::IrisRuDef::encode(dialog.rules());
+        if (before == after) return;
+        if (repo->iris_rudef_rules != snapshot.iris_rudef_rules) {
+            MessageBoxWarning(tr("Direct bypass"), tr("The bypass list changed while this editor was open. Open it again to edit the latest list."));
+            return;
+        }
+        Engine::SettingsService::ApplyResult result;
+        const auto error = Engine::SettingsService::Update(
+            [after](Configs::SettingsValues &values) { values.iris_rudef_rules = after; }, {}, &result);
+        if (error) MessageBoxWarning(tr("Direct bypass"), error->message);
+        else if (result.restartNeeded) connection()->applyPendingRestart();
+    });
     auto *autoTun = addIrisOption(connectionOptions, tr("Manage TUN with the Connect button"), &Configs::SettingsValues::iris_auto_tun);
     autoTun->setToolTip(tr("Turns TUN on for a connection started with the main button and off when that connection ends. Manual TUN is left alone."));
     auto *updatesOptions = addSection(tr("Updates"), tr("Stable releases are checked using your update preferences."));

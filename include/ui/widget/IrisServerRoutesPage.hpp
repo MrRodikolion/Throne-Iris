@@ -106,7 +106,7 @@ public:
         auto *layout=new QVBoxLayout(this);layout->setContentsMargins(22,16,22,14);
         layout->setSpacing(12);
         auto *title=new QLabel(tr("Server routes"),this);title->setObjectName("irisDashboardTitle");layout->addWidget(title);
-        auto *hint=new QLabel(tr("Pin apps, domains or IPs to a server regardless of the main connection. Explicit routing rules and safety gates take priority, then this list (top to bottom), then rudef. Only traffic entering Throne is affected; use TUN for apps that ignore the system proxy. Changes reconnect an active session."),this);
+        auto *hint=new QLabel(tr("Pin apps, domains or IPs to a server regardless of the main connection. Explicit routing rules and safety gates take priority, then this list (top to bottom), then Direct bypass. Only traffic entering Throne is affected; use TUN for apps that ignore the system proxy. Changes reconnect an active session."),this);
         hint->setObjectName("irisSectionHint");
         hint->setWordWrap(true);layout->addWidget(hint);
         list = new QListWidget(this);

@@ -30,7 +30,10 @@ namespace Engine::SettingsService {
         Schema::Copy(next, settings, changed);
         settings.Save();
 
-        const quint32 effects = Schema::EffectsOf(changed);
+        auto effectiveChanges = changed;
+        // Editing the saved list while the overlay is off cannot change traffic.
+        if (!settings.iris_rudef_enabled) effectiveChanges.removeAll(QStringLiteral("iris_rudef_rules"));
+        const quint32 effects = Schema::EffectsOf(effectiveChanges);
         auto *engine = host();
         if (result != nullptr) {
             const bool running = engine != nullptr && engine->runningSnapshot() != nullptr;

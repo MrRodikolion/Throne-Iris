@@ -60,6 +60,7 @@ namespace Configs::SettingsSchema {
                 {"url_test_timeout_ms", &SettingsValues::url_test_timeout_ms, Portable, NoEffect, IntRange{0, 60000}},
                 {"disable_tray", &SettingsValues::disable_tray, Host, UiTray},
                 {"iris_rudef_enabled", &SettingsValues::iris_rudef_enabled, Host, RestartRouting},
+                {"iris_rudef_rules", &SettingsValues::iris_rudef_rules, Host, RestartRouting},
                 {"iris_server_routes", &SettingsValues::iris_server_routes, Host, RestartRouting},
                 {"iris_auto_tun", &SettingsValues::iris_auto_tun, Host, NoEffect},
                 {"iris_include_prereleases", &SettingsValues::iris_include_prereleases, Host, NoEffect},

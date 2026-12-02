@@ -525,9 +525,16 @@ namespace Configs {
                 for (auto rule : IrisServerRoutes::compile(pin, tag)) append(rule, Kind::IrisServer, pin.name);
             }
             // Existing explicit rules, rejects and strict tunnel gates keep their priority.
-            appendIfSet(IrisRuDef::Rule(settings.iris_rudef_enabled && ctx.policy.fullRouting &&
-                                       !routeChain->isRaw && !ctx.l3Bridge && defOut != blockID &&
-                                       vpnFallthroughRules.isEmpty()), Kind::IrisRuDef);
+            bool directNeedsProcess = false;
+            if (settings.iris_rudef_enabled && ctx.policy.fullRouting && !routeChain->isRaw &&
+                !ctx.l3Bridge && defOut != blockID && vpnFallthroughRules.isEmpty()) {
+                IrisRuDef::Rules rules;
+                if (IrisRuDef::decode(settings.iris_rudef_rules, rules).isEmpty()) {
+                    for (const auto &r : IrisRuDef::compile(rules, IrisRuDef::bundledDomains()))
+                        append(r, Kind::IrisRuDef);
+                    directNeedsProcess = !rules.apps.isEmpty();
+                }
+            }
             if (originsKnown && origins.size() == routeRules.size()) ctx.result->routeRuleOrigins = origins;
 
             QJsonObject route = routeChain->isRaw ? rawRouteObj : QJsonObject{};
@@ -538,7 +545,7 @@ namespace Configs {
             } else {
                 route["final"] = finalTag;
             }
-            if (std::any_of(routeDeps.irisRoutes.cbegin(), routeDeps.irisRoutes.cend(), [](const auto &r){return !r.apps.isEmpty();}))
+            if (directNeedsProcess || std::any_of(routeDeps.irisRoutes.cbegin(), routeDeps.irisRoutes.cend(), [](const auto &r){return !r.apps.isEmpty();}))
                 route["find_process"] = true;
             if (settings.enable_stats && !route.contains("find_process"))  route["find_process"] = true;
             if (!route.contains("default_domain_resolver"))

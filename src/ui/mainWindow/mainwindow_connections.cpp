@@ -3,6 +3,7 @@
 #include "include/ui/widget/IrisMonitorSplitter.hpp"
 #include "include/engine/EngineEvents.h"
 #include "include/api/RPC.h"
+#include "include/configs/IrisRuDef.h"
 #include "include/configs/outbounds/chain.h"
 #include "include/configs/outbounds/custom.h"
 #include "include/database/entities/RouteProfile.h"
@@ -11,7 +12,9 @@
 #include "include/database/RoutesRepo.h"
 #include "include/database/SettingsRepo.h"
 #include "include/engine/EditLocks.h"
+#include "include/engine/connection/ConnectionManager.h"
 #include "include/engine/services/RouteService.h"
+#include "include/engine/services/SettingsService.h"
 #include "include/engine/services/StatsService.h"
 #include "include/global/Common.h"
 #include "include/global/LocalNetwork.hpp"
@@ -1024,7 +1027,110 @@ void MainWindow::onConnectionContextMenu(const QPoint& pos)
 
     const QString process = connectionsModel->processNameAt(sourceIndex);
     const QStringList ids = connectionsModel->connectionIdsAt(sourceIndex);
-    if (const auto* meta = connectionsModel->metaAt(sourceIndex))
+    const auto* meta = connectionsModel->metaAt(sourceIndex);
+    // Copy the candidates before entering QMenu::exec(): the live connection model can
+    // refresh or remove this row while the menu is open.
+    namespace Direct = Configs::IrisRuDef;
+    struct DirectCandidate { Direct::Kind kind; QString label; QString value; };
+    QList<DirectCandidate> directCandidates;
+    const auto addCandidate = [&directCandidates](Direct::Kind kind, const QString& label, const QString& input) {
+        QString canonical;
+        if (input.isEmpty() || !Direct::normalize(kind, input, canonical).isEmpty() || canonical.isEmpty())
+            return false;
+        directCandidates.append({kind, label, canonical});
+        return true;
+    };
+    const QString processPath = meta ? meta->processPath.trimmed() : QString{};
+    const bool drivePath = processPath.size() >= 3 && processPath[0].isLetter()
+        && processPath[1] == ':' && (processPath[2] == '\\' || processPath[2] == '/');
+    const bool absolutePath = drivePath || processPath.startsWith('/') || processPath.startsWith(QStringLiteral("\\\\"));
+    if (!absolutePath || !addCandidate(Direct::Kind::App, tr("Application"), processPath))
+        addCandidate(Direct::Kind::App, tr("Application"), process);
+    if (meta) {
+        const auto destination = Stats::EndpointHost(meta->dest.trimmed());
+        const auto observedDomain = meta->domain.trimmed();
+        const QHostAddress destinationIp(destination);
+        if (!observedDomain.isEmpty()) {
+            addCandidate(Direct::Kind::Domain, tr("Domain"), observedDomain);
+        } else if (destinationIp.isNull()) {
+            addCandidate(Direct::Kind::Domain, tr("Domain"), destination);
+        }
+        // A resolved IP is offered only when the core actually reports it. Do not
+        // issue a DNS lookup or reinterpret a source address as the destination.
+        if (!destinationIp.isNull()) addCandidate(Direct::Kind::Network, tr("IP address"), destination);
+    }
+    const auto listFor = [](Direct::Rules& rules, Direct::Kind kind) -> QStringList& {
+        switch (kind) {
+        case Direct::Kind::App: return rules.apps;
+        case Direct::Kind::Domain: return rules.domains;
+        case Direct::Kind::Network: return rules.networks;
+        }
+        Q_UNREACHABLE();
+    };
+    const auto isBundled = [](const Direct::Rules& rules, const DirectCandidate& candidate) {
+        return candidate.kind == Direct::Kind::Domain && rules.useBundled
+            && Direct::bundledDomains().contains(candidate.value);
+    };
+    const auto isListed = [listFor, isBundled](Direct::Rules& rules, const DirectCandidate& candidate) {
+        return listFor(rules, candidate.kind).contains(candidate.value)
+            || (isBundled(rules, candidate) && !rules.excludedDomains.contains(candidate.value));
+    };
+    const auto saveDirect = [this, listFor, isBundled, isListed, showTip](const DirectCandidate& candidate) {
+        const auto& current = *Configs::dataManager->settingsRepo;
+        Direct::Rules rules;
+        if (const QString error = Direct::decode(current.iris_rudef_rules, rules); !error.isEmpty()) {
+            showTip(error);
+            return;
+        }
+        if (isListed(rules, candidate)) {
+            showTip(tr("Already in Direct bypass: %1").arg(candidate.value));
+            return;
+        }
+        if (isBundled(rules, candidate))
+            rules.excludedDomains.removeAll(candidate.value);
+        else
+            listFor(rules, candidate.kind).append(candidate.value);
+        const auto serialized = Direct::encode(rules);
+        Engine::SettingsService::ApplyResult result;
+        if (const auto error = Engine::SettingsService::Update([serialized](Configs::SettingsValues& settings) {
+                settings.iris_rudef_rules = serialized;
+            }, {}, &result)) {
+            showTip(error->message);
+            return;
+        }
+        const bool enabled = current.iris_rudef_enabled;
+        showTip(enabled ? tr("Added to Direct bypass: %1").arg(candidate.value)
+                        : tr("Saved %1. Turn on Direct bypass to use this rule.").arg(candidate.value));
+        if (enabled && result.restartNeeded) connection()->applyPendingRestart();
+    };
+    const auto addDirectSection = [&] {
+        if (directCandidates.isEmpty()) return;
+        auto* directMenu = menu.addMenu(tr("Add to Direct bypass"));
+        directMenu->setToolTipsVisible(true);
+        Direct::Rules rules;
+        const auto& settings = *Configs::dataManager->settingsRepo;
+        const QString error = Direct::decode(settings.iris_rudef_rules, rules);
+        const bool enabled = settings.iris_rudef_enabled;
+        const auto suffixMask = enabled ? tr("Existing routing rules take priority.")
+                                        : tr("Direct bypass is off. The rule is saved but not used yet.");
+        for (const auto& candidate : directCandidates) {
+            // Keep absolute executable paths in the tooltip rather than widening
+            // the menu to a potentially hundreds-of-characters-long path.
+            const auto displayValue = candidate.kind == Direct::Kind::App && !process.isEmpty() ? process
+                : candidate.kind == Direct::Kind::Network ? candidate.value.section('/', 0, 0) : candidate.value;
+            const auto shortValue = ShortDisplayName(displayValue, 48).replace('&', QStringLiteral("&&"));
+            const bool listed = error.isEmpty() && isListed(rules, candidate);
+            const auto label = tr("%1: %2").arg(candidate.label, shortValue);
+            auto* action = directMenu->addAction(listed ? tr("%1 (already added)").arg(label) : label);
+            action->setEnabled(error.isEmpty() && !listed);
+            action->setToolTip(candidate.value + '\n' + (error.isEmpty() ? suffixMask : error));
+            if (action->isEnabled())
+                connect(action, &QAction::triggered, this, [candidate, saveDirect] { saveDirect(candidate); });
+        }
+        menu.addSeparator();
+    };
+
+    if (meta)
     {
         // "&" doubled, or a logical rule's "&&" would read as a mnemonic.
         auto* matched = menu.addAction(ConnectionsTreeModel::matchedRuleText(*meta, 48).replace('&', QStringLiteral("&&")));
@@ -1057,6 +1163,7 @@ void MainWindow::onConnectionContextMenu(const QPoint& pos)
             targets << RouteTarget{ host, "ip:" + host };
         }
         if (!process.isEmpty()) targets << RouteTarget{ tr("Process %1").arg(process), "processName:" + process, true };
+        addDirectSection();
         addRouteSection();
 
         if (!host.isEmpty()) addCopyAction(tr("Copy destination (%1)").arg(host), host);
@@ -1068,6 +1175,7 @@ void MainWindow::onConnectionContextMenu(const QPoint& pos)
     }
     else
     {
+        addDirectSection();
         if (!process.isEmpty())
         {
             targets << RouteTarget{ tr("Process %1").arg(process), "processName:" + process };
