@@ -10,26 +10,6 @@
 
 namespace IrisLinearLayout {
 
-// Windows emoji fonts can paint regional-indicator pairs with a different
-// advance than Qt measured. Use a compact ISO code in the dashboard title;
-// names in the model, clipboard and tooltip are never modified.
-inline QString dashboardTitle(const QString &name) {
-    const auto scalars = name.toUcs4();
-    QString out;
-    out.reserve(name.size());
-    auto flag = [](char32_t c) { return c >= 0x1F1E6 && c <= 0x1F1FF; };
-    for (qsizetype i = 0; i < scalars.size(); ++i) {
-        if (i + 1 < scalars.size() && flag(scalars[i]) && flag(scalars[i + 1])) {
-            out += QLatin1Char('[');
-            out += QLatin1Char(char('A' + scalars[i] - 0x1F1E6));
-            out += QLatin1Char(char('A' + scalars[++i] - 0x1F1E6));
-            out += QLatin1Char(']');
-            if (i + 1 < scalars.size() && !QChar::isSpace(scalars[i+1])) out += QLatin1Char(' ');
-        } else { const char32_t c = scalars[i]; out += QString::fromUcs4(&c, 1); }
-    }
-    return out;
-}
-
 // Reuse the real profile model/views, connection controls and monitor.
 // No presentation object owns session state or dispatches network operations.
 inline QWidget *attach(QWidget *page, QWidget *connection, QWidget *latency,

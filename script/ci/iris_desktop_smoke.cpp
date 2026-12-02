@@ -57,10 +57,6 @@ int main(int argc, char **argv) {
         assert(navigation.group()->checkedId() == 0);
     }
 
-    assert(IrisLinearLayout::dashboardTitle(QStringLiteral("[Trojan] 🇫🇮Финляндия")) ==
-           QStringLiteral("[Trojan] [FI] Финляндия"));
-    assert(IrisLinearLayout::dashboardTitle(QStringLiteral("Local 🐈")) == QStringLiteral("Local 🐈"));
-
     // The actual widgets used by MainWindow, with synthetic model data only.
     for (bool headerVisible : {false, true}) {
         QStandardItemModel source;

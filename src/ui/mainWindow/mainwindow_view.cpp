@@ -1,5 +1,4 @@
 #include "include/ui/mainwindow.h"
-#include "include/ui/widget/IrisLinearLayout.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -349,7 +348,7 @@ void MainWindow::refresh_startstop_button() {
     const auto outbound = profile ? profile->outbound : nullptr;
     if (auto *label = findChild<QLabel *>(QStringLiteral("irisConnectionProfile"))) {
         const auto name = outbound ? outbound->DisplayName() : tr("No profile selected");
-        label->setText(IrisLinearLayout::dashboardTitle(name.simplified()));
+        label->setText(name.simplified());
         // Qt's tooltip auto-detects markup; imported names must stay literal.
         label->setToolTip(QStringLiteral("<qt>%1</qt>").arg(name.toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>"))));
     }

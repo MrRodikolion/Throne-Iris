@@ -45,7 +45,7 @@ int main(int argc, char **argv) {
     view.resize(368, 520);
     int badgeClicks = 0;
     auto *delegate = new IrisRowCard(&view, [](const QModelIndex &) {
-        return IrisRowCard::Data{QStringLiteral("日本語🚀é").repeated(30), "Lab", "42 ms", false, true, false,
+        return IrisRowCard::Data{QStringLiteral("🇫🇮👩🏽‍💻日本語🚀é").repeated(30), "Lab", "42 ms", false, true, false,
                                  "IP: 192.0.2.5", "Port: 443", "Trojan", "Group: Fixture", {}};
     }, true);
     view.setCardDelegate(delegate, [&](const QModelIndex &) { ++badgeClicks; });

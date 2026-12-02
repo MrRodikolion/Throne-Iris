@@ -1,3 +1,9 @@
+#### 1.4.5-iris.12
+
+* Apply the chosen accent to more dashboard controls, the routing switch and latency values, with matching surface tints.
+* Default to Linear on a fresh installation without changing existing theme preferences.
+* Preserve country flags and emoji in all three profile layouts and in the active profile title.
+
 #### 1.4.5-iris.11
 
 * Desktop: three profile layouts, including a responsive tile grid, and global favorites across subscriptions.

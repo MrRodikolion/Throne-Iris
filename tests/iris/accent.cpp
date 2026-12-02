@@ -60,6 +60,7 @@ int main(int argc, char **argv) {
         manager.ApplyTheme(QString::fromLatin1(theme));
         require(manager.SetIrisAccent(QStringLiteral("iris")), "restore default");
         const auto baseline = manager.tokens;
+        const auto defaultButton = app.palette().color(QPalette::Button);
         const auto defaultSelection = app.palette().color(QPalette::Highlight);
         const auto purple = app.palette().color(QPalette::Link);
         for (const auto &key : keys) {
@@ -76,14 +77,20 @@ int main(int argc, char **argv) {
                     "selected text stays readable");
             require(manager.tokens.chartSeries[0] == link && manager.tokens.runningMark == link,
                     "primary chart and running profile follow accent");
-            require(manager.tokens.danger == baseline.danger && manager.tokens.warning == baseline.warning
-                    && manager.tokens.success == baseline.success && manager.tokens.info == baseline.info,
-                    "semantic colors preserved");
-            require(manager.tokens.chartSeries[1] == baseline.chartSeries[1]
-                    && manager.tokens.chartContext == baseline.chartContext,
-                    "other chart series retain their identity");
-            const QString latencyStyle = QStringLiteral("QLabel#irisLatencyValue { color: %1;").arg(purple.name());
-            require(app.styleSheet().contains(latencyStyle), "latency numbers retain their baseline color");
+            // Tinted backgrounds can require a luminance adjustment, but never recolor status meanings.
+            const auto sameHue = [](QColor a, QColor b) { return std::abs(a.hslHue() - b.hslHue()) <= 2; };
+            require(sameHue(manager.tokens.danger, baseline.danger) && sameHue(manager.tokens.warning, baseline.warning)
+                    && sameHue(manager.tokens.success, baseline.success) && sameHue(manager.tokens.info, baseline.info),
+                    "semantic hues preserved");
+            require(sameHue(manager.tokens.chartSeries[1], baseline.chartSeries[1])
+                    && sameHue(manager.tokens.chartContext, baseline.chartContext), "other chart series retain their identity");
+            if (key != "iris") {
+                require(palette.color(QPalette::Button) != defaultButton, "alternate paper selected");
+                require(QString::fromLatin1(theme) != "IrisAmoled" || palette.color(QPalette::Window) == Qt::black,
+                        "AMOLED canvas stays black");
+            }
+            const QString latencyStyle = QStringLiteral("QLabel#irisLatencyValue { color: %1;").arg(link.name());
+            require(app.styleSheet().contains(latencyStyle), "latency numbers follow the active accent");
         }
     }
 

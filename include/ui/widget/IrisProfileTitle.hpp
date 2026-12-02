@@ -4,7 +4,7 @@
 #include <QPainter>
 #include <QStyle>
 #include <QStyleOption>
-#include <QTextLayout>
+#include "IrisProfileText.hpp"
 
 #include <algorithm>
 
@@ -44,7 +44,7 @@ public:
             const qsizetype start = line.textStart();
             const qsizetype end = start + line.textLength();
             lines << (i == 1 && end < text().size()
-                          ? fontMetrics().elidedText(text().mid(start), Qt::ElideRight, width)
+                          ? IrisProfileText::elide(text().mid(start), font(), this, width)
                           : text().sliced(start, line.textLength()).trimmed());
         }
         layout.endLayout();
@@ -59,12 +59,9 @@ protected:
         QRect row = contentsRect();
         painter.setClipRect(row);
         row.setHeight(lineHeight());
-        const auto direction = text().isRightToLeft() ? Qt::RightToLeft : Qt::LeftToRight;
-        const int flags = QStyle::visualAlignment(direction, Qt::AlignLeft | Qt::AlignVCenter)
-                          | Qt::TextSingleLine
-                          | (direction == Qt::RightToLeft ? Qt::TextForceRightToLeft : Qt::TextForceLeftToRight);
+        painter.setPen(styleOption.palette.color(isEnabled() ? QPalette::Active : QPalette::Disabled, foregroundRole()));
         for (const auto &line : linesForWidth(row.width())) {
-            style()->drawItemText(&painter, row, flags, styleOption.palette, isEnabled(), line, foregroundRole());
+            IrisProfileText::paint(&painter, row, line);
             row.translate(0, row.height());
         }
     }

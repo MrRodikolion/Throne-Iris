@@ -1,7 +1,7 @@
 <RCC>
     <qresource prefix="/">
         <file>icon/iris-rudef-off.png</file>
-        <file>icon/iris-rudef-on.png</file>
+        <file>icon/iris-rudef-thumb.png</file>
         <file alias="icon/b-internet-web-browser.png">icon/internet-web-browser.png</file>
         <file alias="icon/b-network-server.png">icon/network-server.png</file>
         <file alias="icon/b-dialog-question.png">icon/dialog-question.png</file>

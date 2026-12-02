@@ -500,6 +500,18 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
         if (choice && choice->light[0]) {
             colors.link = irisAccentFor(*choice, baseColors);
             const bool light = relLuminance(colors.window) > 0.5;
+            // Start from neutral paper: an amber surface should not inherit a violet cast.
+            const auto tint = [&](QColor color, double amount) {
+                const int g = qGray(color.rgb());
+                return blendToward(colors.link, QColor(g,g,g), amount);
+            };
+            if (lowerTheme != "irisamoled") {
+                colors.window = tint(colors.window, .035);
+                colors.base = tint(colors.base, .045);
+                colors.alternateBase = tint(colors.alternateBase, .035);
+            }
+            colors.button = tint(colors.button, .075);
+            colors.tooltipBase = colors.button;
             colors.highlight = blendToward(colors.link, colors.window, light ? 0.12 : 0.18);
             colors.runningRow = colors.highlight;
             colors.highlightedText = separate(colors.text, colors.highlight, 4.5);
@@ -528,9 +540,14 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
         if (irisTheme) {
             const bool light = lowerTheme == "irislight";
             const bool amoled = lowerTheme == "irisamoled";
-            const auto border = linear ? "#3B3D44" : light ? "#DED9E7" : amoled ? "#302938" : "#3D3648";
-            const auto surface = linear ? "#121315" : light ? "#FFFFFF" : amoled ? "#0C0A10" : "#201D27";
-            const auto statusSurface = linear ? "#1D1E2B" : light ? "#F3EFF9" : amoled ? "#130D1C" : "#292335";
+            auto border = QString::fromLatin1(linear ? "#3B3D44" : light ? "#DED9E7" : amoled ? "#302938" : "#3D3648");
+            auto surface = QString::fromLatin1(linear ? "#121315" : light ? "#FFFFFF" : amoled ? "#0C0A10" : "#201D27");
+            auto statusSurface = QString::fromLatin1(linear ? "#1D1E2B" : light ? "#F3EFF9" : amoled ? "#130D1C" : "#292335");
+            if (GetIrisAccent() != QStringLiteral("iris")) {
+                surface = colors.button.name();
+                statusSurface = blendToward(colors.link, colors.button, .08).name();
+                border = blendToward(colors.link, colors.button, light ? .25 : .20).name();
+            }
             themeSheet = QStringLiteral(
                 "QWidget { background-color: palette(window); color: palette(window-text); }"
                 "QMenuBar, QMenu, QToolBar, QHeaderView::section { background: palette(button); }"
@@ -556,7 +573,7 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
                 "QCheckBox#irisRuDefSwitch { spacing: 5px; padding: 6px 3px; font-weight: 650; }"
                 "QCheckBox[irisOption=\"true\"] { spacing: 10px; padding: 3px 0; }"
                 "QCheckBox#irisRuDefSwitch::indicator, QCheckBox[irisOption=\"true\"]::indicator { width: 30px; height: 16px; image: url(:/icon/iris-rudef-off.png); }"
-                "QCheckBox#irisRuDefSwitch::indicator:checked, QCheckBox[irisOption=\"true\"]::indicator:checked { image: url(:/icon/iris-rudef-on.png); }"
+                "QCheckBox#irisRuDefSwitch::indicator:checked, QCheckBox[irisOption=\"true\"]::indicator:checked { border: 0; border-radius: 8px; background: %2; image: url(:/icon/iris-rudef-thumb.png); }"
                 "QLabel#irisDashboardTitle { font-size: 22px; font-weight: 700; }"
                 "QFrame#irisSettingsCard, QFrame#irisAdvancedActions { border: 1px solid %1; border-radius: 12px; background: %3; }"
                 "QFrame#irisSettingsHero QLabel, QFrame#irisSettingsCard QLabel, QFrame#irisSettingsCard QCheckBox, QFrame#irisProfileSidebar QLabel, QFrame#irisProfileBody QLabel { border: 0; background: transparent; }"
@@ -582,8 +599,7 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
                 "QCheckBox#checkBox_VPN::indicator:checked, QCheckBox#checkBox_SystemProxy::indicator:checked { background: %2; border-color: %2; }"
                 "QLabel#irisLatencyTitle { font-weight: 700; }"
                 "QLabel#irisLatencyHint { color: palette(placeholder-text); font-size: 11px; }"
-                // Latency values keep their original reading colour; only the controls follow the accent.
-                "QLabel#irisLatencyValue { color: %5; font-weight: 650; }"
+                "QLabel#irisLatencyValue { color: %2; font-weight: 650; }"
                 "QToolButton#irisLatencyRefresh { color: %2; background: transparent; border: 0; font-size: 17px; }"
                 "QToolButton#irisLatencyRefresh:hover, QToolButton#irisLatencyRefresh:focus { border: 1px solid %1; border-radius: 5px; }"
                 "QToolButton#irisLatencyEdit { color: %2; background: palette(button); border: 1px solid %1; border-radius: 4px; padding: 1px 6px; font-weight: 650; }"
@@ -598,8 +614,7 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
                 "QPushButton:disabled { color: palette(placeholder-text); border-color: transparent; }"
                 "QTabBar::tab { border: none; border-bottom: 2px solid transparent; padding: 6px 12px; }"
                 "QTabBar::tab:selected { border-bottom-color: %2; }"
-            ).arg(QString::fromLatin1(border), colors.link.name(), QString::fromLatin1(surface),
-                  QString::fromLatin1(statusSurface), baseColors.link.name());
+            ).arg(border, colors.link.name(), surface, statusSurface);
         } else {
             themeSheet = lowerTheme == "qdarkstyle" ? ReadFileText(":/qdarkstyle/dark/darkstyle.qss")
                                                     : ReadFileText(":/qss/" + lowerTheme + ".css");
@@ -638,7 +653,7 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
         themeSheet += QStringLiteral(
             "QFrame[irisMonitorTile=\"true\"] { border-radius: 4px; }"
             "QFrame#irisSettingsCard, QFrame#irisAdvancedActions { border-radius: 6px; }"
-            "QListView#irisProfileCards { background: #121315; }"
+            "QListView#irisProfileCards { background: palette(base); }"
             "QLabel#irisProfilesTitle { font-size: 22px; font-weight: 700; }"
             "QFrame#irisServiceRow QLabel { background: transparent; }"
         );

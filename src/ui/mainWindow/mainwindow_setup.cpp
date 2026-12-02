@@ -1175,7 +1175,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
             row.favorite = favorite;
             return row;
         }
-        IrisRowCard::Data row{titleFor(IrisLinearLayout::dashboardTitle(name)), {}, badge, active, testable && !busy, busy};
+        IrisRowCard::Data row{titleFor(name), {}, badge, active, testable && !busy, busy};
         row.favorite = favorite;
         if (profile && profile->outbound) {
             auto &outbound = *profile->outbound;

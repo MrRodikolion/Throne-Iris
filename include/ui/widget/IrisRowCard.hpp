@@ -9,7 +9,7 @@
 #include <QToolTip>
 #include <QStyledItemDelegate>
 #include <QScrollBar>
-#include <QTextLayout>
+#include "IrisProfileText.hpp"
 #include <QTimer>
 #include <functional>
 #include <utility>
@@ -122,8 +122,7 @@ public:
             const int half = box.height() / 2;
             const int top = data.detail.isEmpty() ? box.top() : box.top() + 2;
             const int titleHeight = data.detail.isEmpty() ? box.height() : half;
-            p->drawText(QRect(left, top, width, titleHeight), Qt::AlignVCenter,
-                        p->fontMetrics().elidedText(data.title, Qt::ElideRight, width));
+            IrisProfileText::paint(p, QRect(left, top, width, titleHeight), data.title);
             p->setFont(o.font);
             if (!data.detail.isEmpty()) {
                 p->setPen(muted(foreground, fill));
@@ -176,7 +175,7 @@ private:
         const int line = o.fontMetrics.height() + 2;
         int y = box.center().y() - 3 * line / 2;
         p->setFont(strong);
-        field(p, {left, y, w, line}, data.title);
+        IrisProfileText::paint(p, {left, y, w, line}, data.title);
         p->setFont(o.font);
         p->setPen(muted(ink, fill));
         QStringList endpoint;
@@ -214,7 +213,7 @@ private:
             span.setLineWidth(qMax(1, w));
             const auto start = span.textStart();
             const auto count = span.textLength();
-            field(p, {inside.left(), y, w, line + 2},
+            IrisProfileText::paint(p, {inside.left(), y, w, line + 2},
                   i == 1 ? title.mid(start) : title.mid(start, count).trimmed());
             y += line + 2;
         }
