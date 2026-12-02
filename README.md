@@ -9,12 +9,15 @@
 <p align="center">
   <a href="https://github.com/MrRodikolion/Throne-Iris/releases/download/1.4.5-iris.11/Throne-1.4.5-iris.11-windows-universal-installer.exe"><strong>Скачать для Windows (.exe)</strong></a>
   · <a href="https://github.com/MrRodikolion/Throne-Iris/releases">Все релизы</a>
-  · <a href="https://github.com/MrRodikolion/Throne-Iris/releases/download/1.4.5-iris.11/Throne-Iris-trailer-v2.mp4"><strong>▶ Трейлер (23 с, MP4)</strong></a>
   · <a href="#скриншоты">Скриншоты</a>
   · <a href="https://github.com/MrRodikolion/Throne-Iris-Android">Android</a>
 </p>
 
 > На скриншотах показан интерфейс **[1.4.5-iris.11](https://github.com/MrRodikolion/Throne-Iris/releases/tag/1.4.5-iris.11)**. Это предварительный релиз. Исходники этой сборки доступны по [тегу](https://github.com/MrRodikolion/Throne-Iris/tree/1.4.5-iris.11).
+
+<p align="center">
+  <img src="docs/screenshots/iris-trailer.webp" alt="Анимированное превью Iris: подключение, избранное, плитки и смена акцента" width="800">
+</p>
 
 ## Что добавляет Iris
 
