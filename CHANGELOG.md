@@ -1,3 +1,9 @@
+#### 1.4.5-iris.13
+
+* Rename rudef to Direct bypass and explain in Iris settings what bypasses the VPN.
+* Add an editor for applications, domains, IP addresses and CIDR ranges. The built-in list can be disabled or customized by excluding individual domains.
+* Right-click an active connection to add its application, domain or destination IP. Adding a rule never turns bypass on, and existing routing priorities remain unchanged.
+
 #### 1.4.5-iris.12
 
 * Apply the chosen accent to more dashboard controls, the routing switch and latency values, with matching surface tints.
