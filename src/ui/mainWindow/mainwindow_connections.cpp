@@ -1,5 +1,6 @@
 #include "include/ui/mainwindow.h"
 #include "include/ui/widget/IrisRowCard.hpp"
+#include "include/ui/widget/IrisMonitorSplitter.hpp"
 #include "include/engine/EngineEvents.h"
 #include "include/api/RPC.h"
 #include "include/configs/outbounds/chain.h"
@@ -319,40 +320,6 @@ void MainWindow::applyConnectionSort(Stats::ConnectionSort sort)
     connectionFilterHeader->setSortSection(ColumnForSort(applied), Stats::SortIsDescending(applied, Stats::connection_lister->isSortAscending()));
 }
 
-namespace {
-    class IrisTileArea final : public QScrollArea {
-    public:
-        explicit IrisTileArea(QWidget *parent) : QScrollArea(parent) {
-            setObjectName("irisTileArea");
-            setFrameShape(QFrame::NoFrame);
-            setWidgetResizable(true);
-            setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-            setMinimumHeight(130);
-            auto *content = new QWidget(this);
-            setWidget(content);
-            tiles = new QBoxLayout(QBoxLayout::TopToBottom, content);
-            tiles->setContentsMargins(0, 0, 0, 0);
-            tiles->setSpacing(9);
-            tiles->setSizeConstraint(QLayout::SetMinimumSize);
-        }
-
-        QBoxLayout *tiles = nullptr;
-        std::function<void()> viewportChanged;
-
-    protected:
-        bool viewportEvent(QEvent *event) override {
-            const bool handled = QScrollArea::viewportEvent(event);
-            if ((event->type() == QEvent::Resize || event->type() == QEvent::Show) && tiles != nullptr) {
-                // Use the outside width so a scrollbar can't flip the layout back and forth around the breakpoint.
-                const auto direction = width() >= 620 ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom;
-                if (direction != tiles->direction()) tiles->setDirection(direction);
-                if (viewportChanged) viewportChanged();
-            }
-            return handled;
-        }
-    };
-}
-
 void MainWindow::setupConnectionFilter()
 {
     auto* btnFilter = new QToolButton(this);
@@ -379,6 +346,13 @@ void MainWindow::setupConnectionFilter()
     const auto applyMode = [this, detailsDelegate, cardDelegate, btnFilter](bool detail) {
         if (!detail) btnFilter->setChecked(false);
         ui->connections->setProperty("irisConnectionCards", !detail);
+        // Cards use one full-viewport column. Table column widths/filters stay
+        // available in table mode but cannot enlarge a spanned card's canvas.
+        for (int c = 1; c < ConnectionsTreeModel::ColumnCount; ++c)
+            ui->connections->setColumnHidden(c, !detail || (c == ConnectionsTreeModel::ColSource
+                && !LocalNetwork::LanInboundEnabled()));
+        ui->connections->setHorizontalScrollBarPolicy(detail ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
+        ui->connections->horizontalScrollBar()->setValue(0);
         ui->connections->setHeaderHidden(!detail);
         ui->connections->setItemDelegate(detail ? detailsDelegate : cardDelegate);
         syncConnectionExpansion();
@@ -461,12 +435,15 @@ void MainWindow::setupConnectionFilter()
         stripLayout->addWidget(diagnosticsButton);
     }
 
-    auto *area = new IrisTileArea(ui->down_tab);
+    auto *area = new IrisMonitorSplitter(Configs::dataManager->settingsRepo->iris_monitor_top_percent, ui->down_tab);
+    connect(area, &QSplitter::splitterMoved, this, [area] {
+        Configs::dataManager->settingsRepo->iris_monitor_top_percent = area->preferredPercent();
+    });
     auto makeTile = [this](const QString &name, const QString &title, QWidget *controls) {
         auto *tile = new QFrame(this);
         tile->setObjectName(name);
         tile->setProperty("irisMonitorTile", true);
-        tile->setMinimumHeight(165);
+        tile->setMinimumHeight(120);
         auto *content = new QVBoxLayout(tile);
         content->setContentsMargins(7, 2, 7, 6);
         content->setSpacing(2);
@@ -485,27 +462,13 @@ void MainWindow::setupConnectionFilter()
     auto *chartTile = makeTile(QStringLiteral("irisTrafficTile"), tr("Traffic Graph"), graphOptionsButton);
     auto *connectionsTile = makeTile(QStringLiteral("irisConnectionsTile"), tr("Connections"), connectionButtons);
     connectionsTile->layout()->addWidget(ui->connections);
-    // This hint lives in the viewport: the tree and its live subscription remain visible.
-    auto *emptyLayout = new QVBoxLayout(ui->connections->viewport());
-    emptyLayout->setContentsMargins(12, 8, 12, 8);
-    auto *emptyConnections = new QLabel(ui->connections->viewport());
-    emptyConnections->setObjectName("irisEmptyConnections");
-    emptyConnections->setAttribute(Qt::WA_TransparentForMouseEvents);
-    emptyConnections->setAlignment(Qt::AlignCenter);
-    emptyConnections->setWordWrap(true);
-    emptyLayout->addWidget(emptyConnections);
-    const auto syncEmptyConnections = [this, emptyConnections] {
-        emptyConnections->setVisible(connectionsFilterModel->rowCount() == 0);
-        emptyConnections->setText(connectionsModel->rowCount() == 0
-            ? tr("No active connections") : tr("No connections match the filters"));
-    };
-    connect(connectionsFilterModel, &QAbstractItemModel::rowsInserted, emptyConnections, syncEmptyConnections);
-    connect(connectionsFilterModel, &QAbstractItemModel::rowsRemoved, emptyConnections, syncEmptyConnections);
-    connect(connectionsFilterModel, &QAbstractItemModel::modelReset, emptyConnections, syncEmptyConnections);
-    syncEmptyConnections();
-    ui->connections->setMinimumHeight(82);
-    area->tiles->addWidget(chartTile, 1);
-    area->tiles->addWidget(connectionsTile, 1);
+    // Paint the empty hint from the current proxy model inside the tree itself.
+    // No overlapping child and no race between queued source/proxy notifications.
+    ui->connections->setMinimumHeight(72);
+    area->addWidget(chartTile);
+    area->addWidget(connectionsTile);
+    area->handle(1)->setAccessibleName(tr("Resize traffic graph and connections"));
+    area->handle(1)->setCursor(Qt::SplitVCursor);
     ui->verticalLayout->addWidget(strip);
     ui->verticalLayout->addWidget(area, 1);
     const auto syncTiles = [this, area, heading, chartTile, connectionsTile] {
@@ -515,13 +478,21 @@ void MainWindow::setupConnectionFilter()
         const bool showMonitoring = settings.iris_show_traffic || settings.iris_show_connections;
         heading->setVisible(showMonitoring);
         area->setVisible(showMonitoring);
+        if (showMonitoring) area->applyPreference();
         QTimer::singleShot(0, this, &MainWindow::syncConnectionViewState);
     };
     connect(Engine::EngineEvents::instance(), &Engine::EngineEvents::settingsChanged, area, [syncTiles] { syncTiles(); });
     syncTiles();
-    auto laterSync = [this] { QTimer::singleShot(0, this, &MainWindow::syncConnectionViewState); };
-    area->viewportChanged = laterSync;
-    connect(area->verticalScrollBar(), &QScrollBar::valueChanged, this, laterSync);
+    if (auto *scroll = ui->down_tab->parentWidget(); scroll) {
+        for (auto *w = scroll; w; w = w->parentWidget()) {
+            if (auto *rail = qobject_cast<QScrollArea *>(w)) {
+                connect(rail->verticalScrollBar(), &QScrollBar::valueChanged, this, [this] {
+                    QTimer::singleShot(0, this, &MainWindow::syncConnectionViewState);
+                });
+                break;
+            }
+        }
+    }
     ui->connections->installEventFilter(this);
 
     connectionFilterDebounce = new QTimer(this);
@@ -544,9 +515,11 @@ void MainWindow::syncConnectionSourceColumn()
 {
     if (connectionsModel == nullptr) return;
     const bool show = LocalNetwork::LanInboundEnabled();
-    if (ui->connections->isColumnHidden(ConnectionsTreeModel::ColSource) == !show) return;
+    const auto previous = ui->connections->property("irisSourceAvailable");
+    if (previous.isValid() && previous.toBool() == show) return;
+    ui->connections->setProperty("irisSourceAvailable", show);
 
-    ui->connections->setColumnHidden(ConnectionsTreeModel::ColSource, !show);
+    ui->connections->setColumnHidden(ConnectionsTreeModel::ColSource, !show || ui->connections->property("irisConnectionCards").toBool());
     connectionFilterHeader->adjustPositions();
     // Both must be cleared here: a hidden header can be reached by neither the filter field nor a sort click.
     if (!show) {
@@ -649,8 +622,10 @@ void MainWindow::UpdateConnectionList(const QList<Stats::ConnectionMetadata>& co
     connectionsModel->setConnections(connections, Stats::connection_lister->getSort(), Stats::connection_lister->isSortAscending());
     syncConnectionExpansion();
     ui->connections->doItemsLayout();
-    for (const int column : {ConnectionsTreeModel::ColTraffic, ConnectionsTreeModel::ColSpeed})
-        connectionFilterHeader->growSection(column);
+    if (!ui->connections->property("irisConnectionCards").toBool())
+        for (const int column : {ConnectionsTreeModel::ColTraffic, ConnectionsTreeModel::ColSpeed})
+            connectionFilterHeader->growSection(column);
+    ui->connections->viewport()->update();
 }
 
 void MainWindow::syncConnectionExpansion()

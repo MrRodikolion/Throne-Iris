@@ -4,6 +4,10 @@
 // QT_QPA_PLATFORM=offscreen /tmp/iris-desktop-smoke
 // No core, network, local profiles or administrator permissions are needed.
 #include "include/ui/widget/IrisNavigation.hpp"
+#include "include/ui/widget/IrisLinearLayout.hpp"
+#include "include/ui/widget/IrisMonitorSplitter.hpp"
+#include "include/ui/widget/IrisConnectionsView.hpp"
+#include <QSortFilterProxyModel>
 #include "include/ui/widget/IrisAppCatalog.hpp"
 #include "include/ui/widget/IrisRowCard.hpp"
 #include "include/ui/widget/IrisUrlTestPanel.hpp"
@@ -36,8 +40,8 @@ int main(int argc, char **argv) {
     assert(navigation.group()->checkedId() == 0);
     navigation.show();
     for (int height : {360, 580, 780}) {
-        navigation.resize(94, height);
-        assert(navigation.width() == 94);
+        navigation.resize(74, height);
+        assert(navigation.width() == 74);
         app.processEvents();
         QRect last;
         for (int i = 0; i < 5; ++i) {
@@ -51,6 +55,78 @@ int main(int argc, char **argv) {
         }
         navigation.setCurrentIndex(0);
         assert(navigation.group()->checkedId() == 0);
+    }
+
+    assert(IrisLinearLayout::dashboardTitle(QStringLiteral("[Trojan] 🇫🇮Финляндия")) ==
+           QStringLiteral("[Trojan] [FI] Финляндия"));
+    assert(IrisLinearLayout::dashboardTitle(QStringLiteral("Local 🐈")) == QStringLiteral("Local 🐈"));
+
+    // The actual widgets used by MainWindow, with synthetic model data only.
+    for (bool headerVisible : {false, true}) {
+        QStandardItemModel source;
+        QSortFilterProxyModel proxy;
+        proxy.setSourceModel(&source);
+        IrisConnectionsView view;
+        view.setModel(&proxy);
+        view.setHeaderHidden(!headerVisible);
+        view.show();
+        assert(view.emptyMessage() == "No active connections");
+        source.appendRow(new QStandardItem("Fixture.exe"));
+        assert(view.emptyMessage().isEmpty());
+        proxy.setFilterFixedString("no match");
+        assert(view.emptyMessage() == "No connections match the filters");
+        proxy.setFilterFixedString({});
+        assert(view.emptyMessage().isEmpty());
+        source.removeRows(0, source.rowCount());
+        assert(view.emptyMessage() == "No active connections");
+    }
+    QWidget shell;
+    auto *outer = new QVBoxLayout(&shell);
+    auto *status = new QLabel("Local only");
+    auto *latency = new QLabel("44 ms");
+    auto *rates = new QLabel("0 B/s");
+    auto *profiles = new QListView;
+    auto *split = new IrisMonitorSplitter(50);
+    auto *plot = new QWidget;
+    auto *conns = new IrisConnectionsView;
+    plot->setMinimumHeight(120);
+    conns->setMinimumHeight(120);
+    split->addWidget(plot);
+    split->addWidget(conns);
+    outer->addWidget(IrisLinearLayout::attach(&shell, status, latency, split, rates, profiles));
+    shell.show();
+    for (const QSize size : {QSize(802, 1032), QSize(1280, 760), QSize(802, 520)}) {
+        shell.resize(size);
+        app.processEvents();
+        auto *cols = shell.findChild<QSplitter *>("irisLinearColumns");
+        const auto widths = cols->sizes();
+        const auto before = status->geometry();
+        rates->setText(QString(80, '9') + " KiB/s");
+        app.processEvents();
+        assert(widths == cols->sizes() && status->geometry() == before);
+        rates->setText("0 B/s");
+        auto *handle = split->handle(1);
+        const auto start = handle->rect().center();
+        for (int delta : {2000, -2000}) {
+            const int old = split->sizes().at(0);
+            QTest::mousePress(handle, Qt::LeftButton, Qt::NoModifier, start);
+            rates->setText(QStringLiteral("1024.9 KiB/s ↑"));
+            QTest::mouseMove(handle, start + QPoint(0, delta));
+            QTest::mouseRelease(handle, Qt::LeftButton, Qt::NoModifier, start);
+            app.processEvents();
+            const auto sizes = split->sizes();
+            assert(sizes.at(0) >= 120 && sizes.at(1) >= 120);
+            if (delta > 0) assert(sizes.at(0) > old && sizes.at(1) == 120);
+            else assert(sizes.at(0) == 120 && sizes.at(0) < old);
+            assert(widths == cols->sizes());
+        }
+        const auto ratio = split->preferredPercent();
+        plot->hide();
+        app.processEvents();
+        assert(conns->height() >= split->height() - split->handleWidth());
+        plot->show();
+        split->applyPreference();
+        assert(split->preferredPercent() == ratio);
     }
 
     QStandardItemModel data(0, 3);
@@ -71,7 +147,7 @@ int main(int argc, char **argv) {
     cards.setCardDelegate(new IrisRowCard(&cards, [&busy](const QModelIndex& i) {
         return IrisRowCard::Data{i.data().toString(), i.siblingAtColumn(0).data().toString(),
                                 "28 ms", false, i.row() != 2 && !busy, i.row() == 1 && busy};
-    }), [&retested, &busy](const QModelIndex &i) { retested << i.row(); busy = true; });
+    }, true), [&retested, &busy](const QModelIndex &i) { retested << i.row(); busy = true; });
     QObject::connect(&cards, &QListView::doubleClicked, &cards, [&doubleClicks] { ++doubleClicks; });
     cards.resize(470, 375);
     cards.show();
@@ -79,7 +155,7 @@ int main(int argc, char **argv) {
     auto index = data.index(1, 2);
     const auto cardRect = cards.visualRect(index);
     assert(cardRect.width() >= 400);
-    assert(cardRect.height() >= 52);
+    assert(cardRect.height() >= 2 * cards.fontMetrics().height() && cardRect.height() < 52);
     assert(cards.indexAt(cardRect.center()) == index);
     table.selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
     assert(table.selectionModel()->selectedRows(0).value(0) == data.index(1, 0));

@@ -90,6 +90,7 @@ namespace Configs {
         // On-disk diagnostic log only; log_level is the core's browser verbosity.
         QString log_file_level = "debug";
         QString splitter_state = "";
+        int iris_monitor_top_percent = 50;
         bool enable_stats = true;
         int stats_tab = 0; // either connection or log
         // LiveChartState of the traffic graph; keys are Stats::TrafficLine keys.

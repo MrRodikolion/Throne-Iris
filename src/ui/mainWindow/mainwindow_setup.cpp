@@ -250,7 +250,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     profileSidebar->setObjectName("irisProfileSidebar");
     auto *profileTable = new QFrame(ui->irisProfilesPane);
     profileTable->setObjectName("irisProfileBody");
-    profileTable->setMinimumWidth(340);
+    profileTable->setMinimumWidth(260);
     // Split the views without duplicating the model or moving them to a new navigation page.
     for (auto *layout : {ui->irisSourcesLayout, ui->irisProfileTableLayout}) {
         ui->irisProfilesLayout->removeItem(layout);
@@ -295,10 +295,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     entry->setSpacing(3);
     auto *connectionState = new QLabel(tr("Not connected"), dashboard);
     connectionState->setObjectName("irisConnectionState");
-    auto *connectionProfile = new QLabel(tr("No profile selected"), dashboard);
+    auto *connectionProfile = new ElidingLabel(tr("No profile selected"), dashboard);
     connectionProfile->setObjectName("irisConnectionProfile");
     connectionProfile->setTextFormat(Qt::PlainText);
-    connectionProfile->setWordWrap(true);
+    connectionProfile->setWordWrap(false);
     connectionProfile->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     entry->addWidget(connectionState);
     entry->addWidget(connectionProfile);
@@ -341,6 +341,23 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     auto *profiles = ui->irisProfilesPane;
     ui->verticalLayout_3->removeItem(ui->horizontalLayout);
     ui->horizontalLayout->setParent(nullptr);
+    // Give rate readouts their own full-width row: an extra digit no longer
+    // negotiates width with the inbound endpoint or the profile list.
+    auto *statusGrid = new QGridLayout;
+    statusGrid->setContentsMargins(0, 0, 0, 0);
+    statusGrid->setHorizontalSpacing(5);
+    statusGrid->setVerticalSpacing(2);
+    for (auto *label : {ui->label_running, ui->label_inbound, ui->label_speed}) {
+        ui->horizontalLayout->removeWidget(label);
+        label->setTextFormat(Qt::PlainText);
+        label->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    }
+    statusGrid->addWidget(ui->label_running, 0, 0);
+    statusGrid->addWidget(ui->label_inbound, 0, 1);
+    statusGrid->addWidget(ui->label_speed, 1, 0, 1, 2);
+    statusGrid->setColumnStretch(0, 1);
+    statusGrid->setColumnStretch(1, 1);
+    ui->horizontalLayout->addLayout(statusGrid);
     statusStrip->setLayout(ui->horizontalLayout);
     homeLayout->addWidget(IrisLinearLayout::attach(home, dashboard, latencyPanel, monitor, statusStrip, profiles), 1);
     ui->profilesTableView->setShowGrid(false);
@@ -986,7 +1003,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         const auto badge = testable ? (latency.isEmpty() ? tr("Test") : latency) : active ? tr("Connected") : latency;
         return IrisRowCard::Data{pinned ? QStringLiteral("★ ") + title : title,
             detail, badge, active, testable && !busy, busy};
-    }), [this, profileCards, retestingProfile](const QModelIndex &index) {
+    }, true), [this, profileCards, retestingProfile](const QModelIndex &index) {
         if (*retestingProfile >= 0) return;
         const int id = index.data(ProfilesTableModel::ProfileIdRole).toInt();
         const QPointer<IrisProfileCardView> cards(profileCards);

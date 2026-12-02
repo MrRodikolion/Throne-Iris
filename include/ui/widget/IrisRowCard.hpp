@@ -16,10 +16,12 @@ class IrisRowCard final : public QStyledItemDelegate {
 public:
     struct Data { QString title, detail, badge; bool active = false; bool badgeAction = false; bool badgeBusy = false; };
     using Read = std::function<Data(const QModelIndex &)>;
-    IrisRowCard(QObject *parent, Read read) : QStyledItemDelegate(parent), read_(std::move(read)) {}
+    IrisRowCard(QObject *parent, Read read, bool compact = false)
+        : QStyledItemDelegate(parent), read_(std::move(read)), compact_(compact) {}
 
     QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &) const override {
-        return {150, qMax(52, option.fontMetrics.height() * 2 + 18)};
+        return compact_ ? QSize(120, qMax(35, option.fontMetrics.height() * 2 + 7))
+                        : QSize(150, qMax(52, option.fontMetrics.height() * 2 + 18));
     }
 
     bool badgeAt(const QStyleOptionViewItem &option, const QModelIndex &index, const QPoint &point, bool includeBusy = false) const {
@@ -34,6 +36,12 @@ public:
             QToolTip::showText(event->globalPos(), QCoreApplication::translate("MainWindow", "Test latency"), view->viewport());
             return true;
         }
+        if (compact_ && event && view && index.isValid() && event->type() == QEvent::ToolTip) {
+            const auto row = read_(index);
+            QToolTip::showText(event->globalPos(), row.title.toHtmlEscaped()
+                + QStringLiteral("<br>") + row.detail.toHtmlEscaped(), view->viewport());
+            return true;
+        }
         return QStyledItemDelegate::helpEvent(event, view, option, index);
     }
 
@@ -41,7 +49,7 @@ public:
         const auto data = read_(index);
         const bool selected = o.state.testFlag(QStyle::State_Selected);
         const bool focused = o.state.testFlag(QStyle::State_HasFocus);
-        const auto box = o.rect.adjusted(4, 3, -4, -3);
+        const auto box = o.rect.adjusted(3, compact_ ? 1 : 3, -3, compact_ ? -1 : -3);
         if (box.width() <= 24) return;
         p->save();
         p->setClipRect(o.rect);
@@ -106,18 +114,19 @@ private:
                                 ink.blueF() * strength + paper.blueF() * (1 - strength));
     }
 
-    static QRect badgeRect(const QStyleOptionViewItem &option, const QString &text) {
+    QRect badgeRect(const QStyleOptionViewItem &option, const QString &text) const {
         if (text.isEmpty()) return {};
         const auto box = option.rect.adjusted(4, 3, -4, -3);
         auto strong = option.font;
         strong.setBold(true);
-        const int width = qMin(box.width() / 3, QFontMetrics(strong).horizontalAdvance(text) + 20);
+        const int width = qMin(box.width() / 3, QFontMetrics(strong).horizontalAdvance(compact_ ? QStringLiteral("9999 ms") : text) + (compact_ ? 12 : 20));
         const int height = qMin(box.height() - 4, option.fontMetrics.height() + 8);
         if (width < 24 || height <= 0) return {};
         return {box.right() - 9 - width, box.center().y() - height / 2, width, height};
     }
 
     Read read_;
+    bool compact_;
 };
 
 // Keep the badge click separate from the row's normal selection and connect gestures.

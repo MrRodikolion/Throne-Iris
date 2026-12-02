@@ -1,3 +1,9 @@
+#### 1.4.5-iris.10
+
+* Desktop: narrow the navigation rail and fit more profiles into the same space.
+* Resize the Traffic Graph and Connections panels by dragging the divider. Live counters no longer change the width of the monitoring column.
+* Fix the empty-state message overlapping populated connection rows.
+
 #### 1.4.5-iris.9
 
 * New Linear workspace for desktop: navigation on the left, profiles in the main area, connection and monitoring on the right.

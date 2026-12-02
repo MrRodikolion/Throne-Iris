@@ -643,7 +643,7 @@ QToolButton::menu-indicator {
                 <number>0</number>
                </property>
                <item>
-                <widget class="QTreeView" name="connections">
+                <widget class="IrisConnectionsView" name="connections">
                  <property name="autoFillBackground">
                   <bool>false</bool>
                  </property>
@@ -720,7 +720,7 @@ QToolButton::menu-indicator {
        </widget>
       </item>
       <item>
-       <widget class="QLabel" name="label_inbound">
+       <widget class="ElidingLabel" name="label_inbound">
         <property name="text">
          <string/>
         </property>
@@ -730,7 +730,7 @@ QToolButton::menu-indicator {
        </widget>
       </item>
       <item>
-       <widget class="QLabel" name="label_speed">
+       <widget class="ElidingLabel" name="label_speed">
         <property name="text">
          <string/>
         </property>
@@ -1422,6 +1422,10 @@ QToolButton::menu-indicator {
   </action>
  </widget>
  <customwidgets>
+  <customwidget>
+   <class>IrisConnectionsView</class><extends>QTreeView</extends>
+   <header>include/ui/widget/IrisConnectionsView.hpp</header>
+  </customwidget>
   <customwidget>
    <class>ProfilesTableView</class>
    <extends>QTableView</extends>

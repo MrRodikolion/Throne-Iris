@@ -101,7 +101,7 @@ class IrisNavigation final : public QWidget {
 public:
     explicit IrisNavigation(QWidget *parent) : QWidget(parent), group_(new QButtonGroup(this)), layout_(new QVBoxLayout(this)) {
         setObjectName(QStringLiteral("irisNavigation"));
-        setFixedWidth(94);
+        setFixedWidth(74);
         setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
         layout_->setAlignment(Qt::AlignTop);
         layout_->setContentsMargins(0, 0, 0, 0);

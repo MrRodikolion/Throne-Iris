@@ -1,4 +1,5 @@
 #include "include/ui/mainwindow.h"
+#include "include/ui/widget/IrisLinearLayout.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -351,7 +352,7 @@ void MainWindow::refresh_startstop_button() {
     if (auto *label = findChild<QLabel *>(QStringLiteral("irisConnectionProfile"))) {
         const auto profile = running ? running : Configs::dataManager->profilesRepo->GetProfile(get_profile_to_start());
         const auto name = profile && profile->outbound ? profile->outbound->DisplayTypeAndName() : tr("No profile selected");
-        label->setText(name);
+        label->setText(IrisLinearLayout::dashboardTitle(name));
         label->setToolTip(name);
     }
     if (auto *latency = findChild<IrisLatencyPanel *>()) {

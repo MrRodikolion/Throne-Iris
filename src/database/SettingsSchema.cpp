@@ -106,6 +106,7 @@ namespace Configs::SettingsSchema {
                 {"log_font_size", &SettingsValues::log_font_size, Host, UiLogFont},
                 {"log_file_level", &SettingsValues::log_file_level, Host},
                 {"splitter_state", &SettingsValues::splitter_state, Host},
+                {"iris_monitor_top_percent", &SettingsValues::iris_monitor_top_percent, Host},
                 {"enable_stats", &SettingsValues::enable_stats, Portable, RestartProfile},
                 {"stats_tab", &SettingsValues::stats_tab},
                 {"traffic_graph_hidden", &SettingsValues::traffic_graph_hidden},

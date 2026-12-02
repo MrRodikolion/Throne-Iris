@@ -260,7 +260,7 @@ private:
     void fitOutboundSection() {
         using Model = ConnectionsTreeModel;
         const auto *view = qobject_cast<QAbstractItemView *>(parent());
-        if (view == nullptr || count() < Model::ColumnCount) return;
+        if (view == nullptr || count() < Model::ColumnCount || view->property("irisConnectionCards").toBool()) return;
         if (m_userWidths.contains(Model::ColOutbound) || m_pressedHandle == Model::ColOutbound) return;
 
         const int floor = sectionSizeHint(Model::ColOutbound);
