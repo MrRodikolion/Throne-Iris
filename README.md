@@ -9,6 +9,7 @@
 <p align="center">
   <a href="https://github.com/MrRodikolion/Throne-Iris/releases/download/1.4.5-iris.11/Throne-1.4.5-iris.11-windows-universal-installer.exe"><strong>Скачать для Windows (.exe)</strong></a>
   · <a href="https://github.com/MrRodikolion/Throne-Iris/releases">Все релизы</a>
+  · <a href="https://github.com/MrRodikolion/Throne-Iris/releases/download/1.4.5-iris.11/Throne-Iris-trailer-v2.mp4"><strong>▶ Трейлер (23 с, MP4)</strong></a>
   · <a href="#скриншоты">Скриншоты</a>
   · <a href="https://github.com/MrRodikolion/Throne-Iris-Android">Android</a>
 </p>
@@ -50,7 +51,7 @@ Iris устанавливается отдельно от официальног
 
 </details>
 
-Кадры сняты из Qt-сборки на Linux. Профили, трафик и задержки демонстрационные.
+Кадры сняты из Qt-сборки на Linux. Профили, трафик и задержки демонстрационные. Красный акцент в трейлере добавлен при монтаже; в версии .11 такого пресета нет.
 
 ## Сборка и обратная связь
 
