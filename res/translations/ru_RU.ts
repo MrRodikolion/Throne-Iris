@@ -10243,7 +10243,7 @@ Error: %2</source>
     </message>
     <message>
         <source>Choose what the main connection button manages.</source>
-        <translation>Автозапуск TUN и правила прямого подключения rudef.</translation>
+        <translation>Что делает основная кнопка подключения.</translation>
     </message>
     <message>
         <source>Updates</source>
