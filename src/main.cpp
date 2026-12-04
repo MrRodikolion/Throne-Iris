@@ -1,3 +1,5 @@
+#include "include/ui/app/IrisDisplayScale.hpp"
+
 #include <csignal>
 #include <cstdio>
 #include <memory>
@@ -107,7 +109,9 @@ int main(int argc, char* argv[]) {
 
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication::setQuitOnLastWindowClosed(false);
+    IrisDisplayScale::Startup displayScale;
     QApplication a(argc, argv);
+    displayScale.restore(); // Do not multiply the scale again in child processes or relaunches.
 
     SetNoticeSink([](const Notice &n) { ShowPassiveWarning(n.title, n.text); });
     Engine::Bootstrap::SetSoftwareNames();

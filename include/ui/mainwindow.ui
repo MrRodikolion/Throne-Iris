@@ -985,9 +985,6 @@ QToolButton::menu-indicator {
    <property name="text">
     <string>Paste from clipboard</string>
    </property>
-   <property name="shortcut">
-    <string notr="true">Ctrl+V</string>
-   </property>
   </action>
   <action name="menu_delete">
    <property name="text">

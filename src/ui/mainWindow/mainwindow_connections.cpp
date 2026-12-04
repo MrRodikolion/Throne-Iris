@@ -1,3 +1,5 @@
+#include "include/ui/widget/IrisGraphFocus.hpp"
+#include "include/ui/widget/LiveChart.h"
 #include "include/ui/mainwindow.h"
 #include "include/ui/widget/IrisRowCard.hpp"
 #include "include/ui/widget/IrisMonitorSplitter.hpp"
@@ -462,7 +464,25 @@ void MainWindow::setupConnectionFilter()
         content->addLayout(header);
         return tile;
     };
-    auto *chartTile = makeTile(QStringLiteral("irisTrafficTile"), tr("Traffic Graph"), graphOptionsButton);
+    auto *chartTools = new QWidget(this);
+    auto *chartActions = new QHBoxLayout(chartTools);
+    chartActions->setContentsMargins(0, 0, 0, 0);
+    chartActions->setSpacing(2);
+    auto *expandGraph = new QToolButton(chartTools);
+    expandGraph->setObjectName(QStringLiteral("irisExpandGraph"));
+    expandGraph->setIcon(style()->standardIcon(QStyle::SP_TitleBarMaxButton));
+    expandGraph->setAccessibleName(tr("Expand traffic graph"));
+    expandGraph->setToolTip(tr("Show the traffic graph full screen. Press Esc to return."));
+    connect(expandGraph, &QToolButton::clicked, this, [this] {
+        IrisGraphFocus::open(this, trafficChart, tr("Traffic Graph"));
+    });
+    chartActions->addWidget(expandGraph);
+    chartActions->addWidget(graphOptionsButton);
+    auto *chartTile = makeTile(QStringLiteral("irisTrafficTile"), tr("Traffic Graph"), chartTools);
+    auto *trafficHint = new QLabel(tr("A flat line can mean no traffic, even while connected."), chartTile);
+    trafficHint->setObjectName(QStringLiteral("irisSectionHint"));
+    trafficHint->setWordWrap(true);
+    chartTile->layout()->addWidget(trafficHint);
     auto *connectionsTile = makeTile(QStringLiteral("irisConnectionsTile"), tr("Connections"), connectionButtons);
     connectionsTile->layout()->addWidget(ui->connections);
     // Paint the empty hint from the current proxy model inside the tree itself.
@@ -472,6 +492,7 @@ void MainWindow::setupConnectionFilter()
     area->addWidget(connectionsTile);
     area->handle(1)->setAccessibleName(tr("Resize traffic graph and connections"));
     area->handle(1)->setCursor(Qt::SplitVCursor);
+    area->handle(1)->setToolTip(tr("Drag to resize the graph and connections."));
     ui->verticalLayout->addWidget(strip);
     ui->verticalLayout->addWidget(area, 1);
     const auto syncTiles = [this, area, heading, chartTile, connectionsTile] {

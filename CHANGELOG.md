@@ -1,3 +1,9 @@
+#### 1.4.5-iris.14
+
+* Add subscriptions from the clipboard using Ctrl+V or the highlighted button on Home and Subscriptions. Regular input fields keep standard paste behavior.
+* Add built-in ChatGPT, Codex, Telegram and Discord routing presets.
+* Add interface scaling, stock themes and a pop-out traffic graph. Improve preset buttons and preserve leading emoji in profile titles.
+
 #### 1.4.5-iris.13
 
 * Rename rudef to Direct bypass and explain in Iris settings what bypasses the VPN.

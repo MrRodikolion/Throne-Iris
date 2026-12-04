@@ -6,7 +6,12 @@
 #include "include/configs/ProcessRules.h"
 #include "include/ui/widget/IrisRowCard.hpp"
 #include "include/ui/widget/IrisAppPicker.hpp"
+#include "include/ui/widget/IrisRoutePresets.hpp"
+#include <QCheckBox>
 #include <QComboBox>
+#include <QMenu>
+#include <QScreen>
+#include <QScrollArea>
 #include <QCoreApplication>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -65,24 +70,62 @@ class IrisServerRoutesPage final : public QWidget {
         reload(); list->setCurrentRow(row);
         if(result.restartNeeded)restart();
     }
-    void edit(int row){
+    void edit(int row, const Entry *preset = nullptr){
         if(row>=entries.size())return;
         if(reset->isVisible())return;
-        auto e=row<0?Entry{}:entries[row];
-        QDialog d(this); d.setWindowTitle(tr("Server rule")); QFormLayout layout(&d);
+        if (preset && row < 0) row = IrisRoutePresets::existing(entries, *preset);
+        auto e = row >= 0 ? entries[row] : preset ? *preset : Entry{};
+        QDialog d(this);
+        d.setObjectName(QStringLiteral("irisServerRuleEditor"));
+        d.setWindowTitle(tr("Server rule"));
+        QVBoxLayout outer(&d);
+        auto *scroll = new QScrollArea(&d);
+        scroll->setWidgetResizable(true);
+        scroll->setFrameShape(QFrame::NoFrame);
+        auto *body = new QWidget;
+        scroll->setWidget(body);
+        outer.addWidget(scroll, 1);
+        QFormLayout layout(body);
+        layout.setRowWrapPolicy(QFormLayout::WrapLongRows);
         QLineEdit name(e.name); layout.addRow(tr("Name"),&name);
-        QComboBox target; for(const auto &[id,label]:Configs::dataManager->profilesRepo->GetAllProfileIDNameMapped())
-            target.addItem(label+QStringLiteral("  (#%1)").arg(id),id);
+        QComboBox target;
+        target.setObjectName(QStringLiteral("irisRouteServer"));
+        target.setPlaceholderText(tr("Choose a server…"));
+        target.setAccessibleName(tr("Server"));
+        for (const auto &[id,label] : Configs::dataManager->profilesRepo->GetAllProfileIDNameMapped()) {
+            const auto p = Configs::dataManager->profilesRepo->GetProfile(id);
+            if (p && p->outbound && p->type != "autoselector" && !(p->Custom() && p->Custom()->type == Configs::Custom::CustomFullConfig)
+                && !p->outbound->IsExtraCore() && !p->outbound->IsXrayFullConfig())
+                target.addItem(label+QStringLiteral("  (#%1)").arg(id),id);
+        }
         target.setCurrentIndex(target.findData(e.profile));layout.addRow(tr("Server"),&target);
+        if (preset) {
+            auto *note = new QLabel(tr("Review these selectors and choose a server. The first matching rule wins. Codex uses some of the same domains as ChatGPT; put its application rule above ChatGPT to use different servers."), body);
+            note->setWordWrap(true);
+            layout.addRow(note);
+        }
+        QCheckBox first(tr("Place this rule first"));
+        first.setObjectName(QStringLiteral("irisRouteFirst"));
+        if (row < 0 && preset && !entries.isEmpty()) {
+            first.setChecked(preset->name == QStringLiteral("Codex"));
+            layout.addRow(&first);
+        }
         IrisAppPicker apps(e.apps, &d);
         layout.addRow(tr("Applications"), &apps);
         QPlainTextEdit domains,ips;
         auto field=[&](QPlainTextEdit &w,const QString& label,const QStringList&values,const QString&example){
             w.setMaximumHeight(72);w.setPlainText(values.join('\n'));w.setPlaceholderText(example);layout.addRow(label,&w);};
         field(domains,tr("Domains + subdomains"),e.domains,"example.org");field(ips,tr("IP / CIDR"),e.networks,"203.0.113.42\n2001:db8::/48");
-        layout.addRow(new QLabel(tr("One entry per line. A match in any list uses this server."),&d));
+        auto *matchHint = new QLabel(tr("One entry per line. A match in any list uses this server."), body);
+        matchHint->setWordWrap(true);
+        layout.addRow(matchHint);
         QLabel error;error.setWordWrap(true);layout.addRow(&error);
-        QDialogButtonBox buttons(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);layout.addRow(&buttons);
+        QDialogButtonBox buttons(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);
+        outer.addWidget(&buttons);
+        if (target.count() == 0) {
+            error.setText(tr("Add a compatible fixed server profile before saving this rule."));
+            buttons.button(QDialogButtonBox::Ok)->setEnabled(false);
+        }
         connect(&buttons,&QDialogButtonBox::rejected,&d,&QDialog::reject);
         connect(&buttons,&QDialogButtonBox::accepted,&d,[&]{
             auto lines=[](const QPlainTextEdit&w){QStringList out; for(auto s:w.toPlainText().split('\n'))if(!s.trimmed().isEmpty())out<<s.trimmed();return out;};
@@ -92,11 +135,20 @@ class IrisServerRoutesPage final : public QWidget {
             const auto p=Configs::dataManager->profilesRepo->GetProfile(e.profile);
             if(!p||!p->outbound||p->type=="autoselector"||(p->Custom() && p->Custom()->type==Configs::Custom::CustomFullConfig)||p->outbound->IsExtraCore()||p->outbound->IsXrayFullConfig()){
                 error.setText(tr("Choose an existing fixed profile supported as a routing outbound."));return;}
+            const int duplicate = IrisRoutePresets::existing(entries, e);
+            if (duplicate >= 0 && duplicate != row) {
+                error.setText(tr("These selectors already have a rule. Edit the existing rule instead."));
+                return;
+            }
             d.accept();
         });
-        d.resize(640, d.sizeHint().height());
+        d.resize(QSize(660, 740).boundedTo((screen()->availableGeometry().size() - QSize(24, 64)).expandedTo(QSize(260, 220))));
         if(d.exec()!=QDialog::Accepted)return;
-        auto next=entries;if(row<0){row=next.size();next<<e;}else next[row]=e;
+        auto next = entries;
+        if (row < 0) {
+            row = first.isChecked() ? 0 : next.size();
+            next.insert(row, e);
+        } else next[row] = e;
         persist(next,row);
     }
 protected:
@@ -130,6 +182,17 @@ public:
         reset=button(tr("Clear invalid rules"),[this]{if(QMessageBox::question(this,tr("Server routes"),tr("Discard the unreadable saved list?"))==QMessageBox::Yes)persist({},-1);});reset->hide();
         auto *add = button(tr("Add rule"),[this]{edit(-1);});
         add->setProperty("irisPrimary", true);
+        auto *presets = new QPushButton(tr("Presets"), this);
+        presets->setObjectName(QStringLiteral("irisRoutePresets"));
+        presets->setToolTip(tr("App presets"));
+        presets->setAccessibleName(tr("App presets"));
+        auto *menu = new QMenu(presets);
+        for (const auto &preset : IrisRoutePresets::all()) {
+            auto *action = menu->addAction(preset.name);
+            connect(action, &QAction::triggered, this, [this, preset] { edit(-1, &preset); });
+        }
+        presets->setMenu(menu);
+        bar->addWidget(presets);
         auto *editButton = button(tr("Edit"),[this]{if(list->currentRow()>=0)edit(list->currentRow());});
         auto *remove = button(tr("Remove"),[this]{int i=list->currentRow();if(i<0||i>=entries.size())return;auto next=entries;next.removeAt(i);persist(next,qMin(i,int(next.size())-1));});
         const auto move = [&](int n) {
@@ -141,10 +204,11 @@ public:
         auto *up = move(-1);
         auto *down = move(1);
         bar->addStretch(1);
-        const auto syncActions = [this, add, editButton, remove, up, down] {
+        const auto syncActions = [this, add, presets, editButton, remove, up, down] {
             const int row = list->currentRow();
             const bool selected = row >= 0 && row < list->count();
             add->setEnabled(reset->isHidden());
+            presets->setEnabled(reset->isHidden());
             editButton->setEnabled(selected);
             remove->setEnabled(selected);
             up->setEnabled(selected && row > 0);

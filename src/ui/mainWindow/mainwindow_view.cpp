@@ -1,3 +1,4 @@
+#include <QScreen>
 #include "include/ui/mainwindow.h"
 
 #include <algorithm>
@@ -77,8 +78,9 @@ void MainWindow::applyTopBarMetrics() {
     for (auto* b : menuButtons) b->setMinimumWidth(uniformButtonWidth);
 
     centralWidget()->layout()->activate();
-    setMinimumSize(designMinimumSize.width(),
-                   qMax(designMinimumSize.height(), minimumSizeHint().height()));
+    const QSize desired(designMinimumSize.width(), qMax(designMinimumSize.height(), minimumSizeHint().height()));
+    const auto workArea = screen()->availableGeometry().size() - QSize(32, 64);
+    setMinimumSize(desired.boundedTo(workArea.expandedTo(QSize(240, 200))));
 }
 
 void MainWindow::UpdateDataView(bool force)

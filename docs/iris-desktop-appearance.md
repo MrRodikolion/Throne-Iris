@@ -1,0 +1,8 @@
+# Desktop appearance and monitoring
+
+- **Iris → Appearance → Theme** applies the same Linear, Light, Dark and AMOLED themes as Basic Settings. Both edit the same saved theme.
+- **Interface scale** changes the complete Qt interface, including icons, widgets and dialogs. Choose 100%, 110%, 125%, 150%, 175% or 200%, fully quit Iris (not just hide it to the tray) and reopen it. 100% restores native/supplied display scaling. A change never interrupts an active connection.
+- **Home** shows **Add subscription link** when there are no cards. It opens the existing subscription editor; it never reads the clipboard automatically.
+- Drag the separator to resize the graph and connections. The expand button opens the same live graph full screen; **Esc** or **Close** restores the existing view. A flat line can indicate zero traffic, not a disconnected session.
+- **Iris → Direct bypass → Check a site's route** opens the existing Route Lookup with optional MAX, Sber and Yandex domain examples. Pick a domain, then explicitly select **Test**. The lookup reports a matching rule (subject to the existing lookup limitations), not end-to-end connectivity. **Site response times** is a different check: HTTPS through the active profile.
+- **Home** and **Subscriptions** offer **Add from clipboard**. Paste one HTTP(S) subscription URL, optionally preceded by a name on its own line. Outside an editor, **Ctrl+V** takes the same fast path for subscription URLs; profile clipboard formats still use the existing import. The link is saved directly and refresh is queued, without a form. Already saved URLs are left alone.

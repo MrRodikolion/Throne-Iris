@@ -1,6 +1,13 @@
+#include <QShortcut>
+#include <QTextEdit>
+#include <QPlainTextEdit>
+#include <QAbstractSpinBox>
 #include "include/ui/mainwindow.h"
 #include "include/ui/widget/IrisServerRoutesPage.hpp"
 #include "include/ui/widget/IrisNavigation.hpp"
+#include "include/ui/widget/IrisThemeChoices.hpp"
+#include "include/ui/app/IrisDisplayScale.hpp"
+#include <QScreen>
 #include "include/ui/widget/IrisLinearLayout.hpp"
 #include "include/ui/widget/IrisDirectRulesEditor.hpp"
 
@@ -497,7 +504,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     irisScroll->setObjectName(QStringLiteral("irisSettingsScroll"));
     irisScroll->setWidgetResizable(true);
     irisScroll->setFrameShape(QFrame::NoFrame);
-    irisScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    irisScroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
     irisPageLayout->addWidget(irisScroll);
     auto *irisContent = new QWidget;
     auto *irisCenter = new QHBoxLayout(irisContent);
@@ -533,6 +540,56 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     };
     auto *irisOptions = addSection(tr("Appearance"), tr("Set the desktop accent and choose what appears on Home."));
     auto *irisCard = irisOptions->parentWidget();
+    auto *displayForm = new QFormLayout;
+    displayForm->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    displayForm->setFieldGrowthPolicy(QFormLayout::FieldsStayAtSizeHint);
+    irisOptions->addLayout(displayForm);
+    auto *themePicker = new QComboBox(irisCard);
+    themePicker->setObjectName(QStringLiteral("irisThemePicker"));
+    themePicker->setAccessibleName(tr("Theme"));
+    IrisThemeChoices::populate(themePicker);
+    const auto syncTheme = [themePicker] {
+        const QSignalBlocker blocker(themePicker);
+        themePicker->setCurrentIndex(themePicker->findData(Configs::dataManager->settingsRepo->theme));
+    };
+    syncTheme();
+    displayForm->addRow(tr("Theme"), themePicker);
+    connect(engineEvents, &Engine::EngineEvents::settingsChanged, themePicker, [syncTheme] { syncTheme(); });
+    connect(themePicker, &QComboBox::activated, this, [this, themePicker, syncTheme](int index) {
+        const QString selected = themePicker->itemData(index).toString();
+        if (const auto error = Engine::SettingsService::Update(
+                [selected](Configs::SettingsValues &settings) { settings.theme = selected; })) {
+            MessageBoxWarning(tr("Iris settings"), error->message);
+        } else {
+            themeManager()->ApplyTheme(selected);
+        }
+        syncTheme();
+    });
+
+    auto *scalePicker = new QComboBox(irisCard);
+    scalePicker->setObjectName(QStringLiteral("irisScalePicker"));
+    scalePicker->setAccessibleName(tr("Interface scale"));
+    for (int value : IrisDisplayScale::steps)
+        scalePicker->addItem(value == 100 ? tr("100% (system default)") : QStringLiteral("%1%").arg(value), value);
+    scalePicker->setCurrentIndex(scalePicker->findData(IrisDisplayScale::read()));
+    displayForm->addRow(tr("Interface scale"), scalePicker);
+    auto *scaleHint = new QLabel(irisCard);
+    scaleHint->setObjectName(QStringLiteral("irisScaleHint"));
+    scaleHint->setWordWrap(true);
+    const auto syncScale = [scalePicker, scaleHint] {
+        scaleHint->setText(scalePicker->currentData().toInt() == IrisDisplayScale::startupPercent
+            ? tr("Scales the entire app relative to your system display settings.")
+            : tr("Saved. Quit Iris completely and reopen it to apply the new scale."));
+    };
+    irisOptions->addWidget(scaleHint);
+    syncScale();
+    connect(scalePicker, &QComboBox::activated, this, [this, scalePicker, syncScale](int index) {
+        if (!IrisDisplayScale::write(scalePicker->itemData(index).toInt())) {
+            MessageBoxWarning(tr("Iris settings"), tr("Could not save the interface scale."));
+            scalePicker->setCurrentIndex(scalePicker->findData(IrisDisplayScale::read()));
+        }
+        syncScale();
+    });
     auto *cardModeLabel = new QLabel(tr("Profile card layout"), irisCard);
     auto *cardModePicker = new QComboBox(irisCard);
     cardModePicker->setObjectName(QStringLiteral("irisProfileCardMode"));
@@ -667,6 +724,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     auto *editDirect = new QPushButton(tr("Edit bypass rules…"), directOptions->parentWidget());
     editDirect->setObjectName(QStringLiteral("irisEditDirectBypass"));
     directOptions->addWidget(editDirect, 0, Qt::AlignLeft);
+    auto *lookup = new QPushButton(tr("Check a site's route…"), directOptions->parentWidget());
+    lookup->setObjectName(QStringLiteral("irisDirectRouteLookup"));
+    lookup->setToolTip(tr("Look up the matching rule. This does not measure latency or open the site."));
+    directOptions->addWidget(lookup, 0, Qt::AlignLeft);
+    connect(lookup, &QPushButton::clicked, ui->actionRule_Tester, &QAction::trigger);
     connect(editDirect, &QPushButton::clicked, this, [this] {
         auto *repo = Configs::dataManager->settingsRepo.get();
         const Configs::SettingsValues snapshot = *repo;
@@ -700,6 +762,30 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     updatesOptions->addWidget(irisUpdate, 0, Qt::AlignLeft);
     irisLayout->addStretch(1);
     irisScroll->setWidget(irisContent);
+
+    const auto pasteButton = [this](QWidget *parent, const char *name) {
+        auto *button = new QPushButton(tr("Add from clipboard"), parent);
+        button->setObjectName(QString::fromLatin1(name));
+        button->setProperty("irisPrimary", true);
+        button->setToolTip(tr("Add an HTTP(S) subscription link without opening a form."));
+        connect(button, &QPushButton::clicked, this, [this] { pasteIrisSubscription(false); });
+        return button;
+    };
+    homeLayout->insertWidget(0, pasteButton(home, "irisHomePasteSubscription"), 0, Qt::AlignLeft);
+    ui->irisSourcesLayout->insertWidget(1, pasteButton(profileSidebar, "irisSourcesPasteSubscription"), 0, Qt::AlignLeft);
+    auto *pasteShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+V")), this);
+    connect(pages, &QStackedWidget::currentChanged, pasteShortcut, [pasteShortcut](int index) {
+        pasteShortcut->setEnabled(index == 0 || index == 1);
+    });
+    connect(pasteShortcut, &QShortcut::activated, this, [this] {
+        auto *focus = QApplication::focusWidget();
+        if (focus && focus->window() != this) return;
+        for (auto *widget = focus; widget && widget != this; widget = widget->parentWidget()) {
+            if (qobject_cast<QLineEdit *>(widget) || qobject_cast<QTextEdit *>(widget) ||
+                qobject_cast<QPlainTextEdit *>(widget) || qobject_cast<QAbstractSpinBox *>(widget)) return;
+        }
+        pasteIrisSubscription(true);
+    });
 
     pages->addWidget(home);
     pages->addWidget(sourcesPage);
@@ -764,7 +850,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     pageRow->addWidget(navigation);
     pageRow->addWidget(railDivider);
     pageRow->addWidget(pages, 1);
-    ui->verticalLayout_3->insertWidget(0, pageArea, 1);
+    auto *pageViewport = new QScrollArea(ui->centralwidget);
+    pageViewport->setObjectName(QStringLiteral("irisPageViewport"));
+    pageViewport->setFrameShape(QFrame::NoFrame);
+    pageViewport->setWidgetResizable(true);
+    pageViewport->setWidget(pageArea);
+    ui->verticalLayout_3->insertWidget(0, pageViewport, 1);
     ui->verticalLayout_3->setStretch(0, 1);
 
     ui->stats_widget->setAutoFillBackground(false);
@@ -962,15 +1053,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         }
     });
     RegisterHotkey(false);
-    auto last_size = Configs::dataManager->settingsRepo->mw_size.split("x");
-    if (last_size.length() == 2) {
-        auto w = last_size[0].toInt();
-        auto h = last_size[1].toInt();
-        if (w > 0 && h > 0) {
-            resize(w, h);
-        }
-    }
-
     if (auto iconsDir = QDir("icons"); !iconsDir.exists()) {
         QDir().mkdir("icons") ? qDebug("created icons dir") : qDebug("Failed to create icons dir");
     }
@@ -984,6 +1066,16 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
 
     designMinimumSize = minimumSize();
     applyTopBarMetrics();
+    // The .ui carries an 800×600 design minimum. Bound the initial size only
+    // after replacing that floor, including fresh installs without saved geometry.
+    QSize preferred = size();
+    const auto lastSize = Configs::dataManager->settingsRepo->mw_size.split('x');
+    if (lastSize.size() == 2) {
+        const QSize saved(lastSize[0].toInt(), lastSize[1].toInt());
+        if (!saved.isEmpty()) preferred = saved;
+    }
+    resize(preferred.boundedTo((screen()->availableGeometry().size() - QSize(16, 40)).expandedTo(QSize(240, 200))));
+
 
     ui->menubar->setVisible(false);
     ui->actionTraffic_Stats->setVisible(!Configs::dataManager->settingsRepo->disable_traffic_aggregation);
@@ -1165,10 +1257,21 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     connect(profilesFilterModel, &QAbstractItemModel::rowsInserted, favoriteHeader, updateFavoriteHeader);
     connect(profilesFilterModel, &QAbstractItemModel::rowsRemoved, favoriteHeader, updateFavoriteHeader);
     connect(profilesFilterModel, &QAbstractItemModel::dataChanged, favoriteHeader, updateFavoriteHeader);
-    auto *noProfiles = new QLabel(tr("No profiles in this group"), profileTable);
+    auto *noProfiles = new QWidget(profileTable);
+    auto *emptyLayout = new QVBoxLayout(noProfiles);
+    emptyLayout->addStretch();
+    auto *emptyLabel = new QLabel(tr("No profiles in this group"), noProfiles);
+    emptyLabel->setAlignment(Qt::AlignCenter);
+    emptyLayout->addWidget(emptyLabel);
+    auto *addSubscription = new QPushButton(tr("Add subscription link"), noProfiles);
+    addSubscription->setObjectName(QStringLiteral("irisEmptyAddSubscription"));
+    addSubscription->setToolTip(tr("Paste the subscription URL supplied by your provider."));
+    connect(addSubscription, &QPushButton::clicked, ui->menu_add_subscription, &QAction::trigger);
+    emptyLayout->addWidget(addSubscription, 0, Qt::AlignHCenter);
+    emptyLayout->addStretch();
     noProfiles->setObjectName("irisSectionHint");
     noProfiles->setAccessibleName(tr("No profiles in this group"));
-    noProfiles->setAlignment(Qt::AlignCenter);
+    emptyLayout->setContentsMargins(0, 0, 0, 0);
     ui->irisProfileTableLayout->addWidget(noProfiles, 1);
     const auto updateEmptyProfiles = [this, noProfiles] {
         noProfiles->setVisible(ui->tabWidget->isHidden() && profilesFilterModel->rowCount() == 0);

@@ -120,7 +120,22 @@ DialogRuleTester::DialogRuleTester(Engine::ConnectionManager *connection, int pr
     m_domain = new QLineEdit(this);
     m_domain->setPlaceholderText(tr("example.com"));
     m_domain->setClearButtonEnabled(true);
+    m_domain->setObjectName(QStringLiteral("irisLookupDomain"));
     form->addRow(tr("Domain"), m_domain);
+    auto *preset = new QComboBox(this);
+    preset->setObjectName(QStringLiteral("irisRoutePreset"));
+    preset->setAccessibleName(tr("Example domain"));
+    preset->setPlaceholderText(tr("Choose a service…"));
+    preset->addItem(QStringLiteral("MAX"), QStringLiteral("max.ru"));
+    preset->addItem(tr("Sber"), QStringLiteral("sberbank.ru"));
+    preset->addItem(tr("Yandex"), QStringLiteral("ya.ru"));
+    preset->setCurrentIndex(-1);
+    form->addRow(tr("Example domain"), preset);
+    connect(preset, &QComboBox::activated, this, [this, preset](int index) {
+        m_domain->setText(preset->itemData(index).toString());
+        preset->setCurrentIndex(-1);
+        m_domain->setFocus();
+    });
 
     m_ip = new QLineEdit(this);
     m_ip->setPlaceholderText(tr("1.1.1.1 or 2606:4700::1111"));

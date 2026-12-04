@@ -3,6 +3,7 @@
 #include "include/ui/widget/IrisProfileTitle.hpp"
 
 #include <QApplication>
+#include <QImage>
 #include <cstdlib>
 
 namespace {
@@ -37,5 +38,31 @@ int main(int argc, char **argv) {
         boundaries.setPosition(part.size());
         require(sample.startsWith(part) && boundaries.isAtBoundary(), "elision must preserve whole graphemes");
     }
+    for (const auto &emoji : {QStringLiteral("🇫🇮"), QStringLiteral("👩🏽‍💻")}) {
+        const auto withName = emoji + QStringLiteral(" Финляндия");
+        require(IrisProfileText::leadingEmojiEnd(withName) == emoji.size(), "flag or joined emoji remains one grapheme");
+        const auto render = [&](const QString &label) {
+            QImage img(240, 42, QImage::Format_ARGB32_Premultiplied);
+            img.fill(Qt::black);
+            QPainter p(&img);
+            p.setFont(title.font());
+            p.setPen(Qt::white);
+            const int lane = IrisProfileText::emojiWidth(emoji, &p) + IrisProfileText::emojiGap(&p);
+            IrisProfileText::paint(&p, img.rect(), label);
+            p.end();
+            return std::pair(img, lane);
+        };
+        const auto [plain, lane] = render(emoji);
+        const auto [combined, otherLane] = render(withName);
+        require(lane == otherLane && lane > 0 && lane < plain.width(), "reserved emoji slot is stable");
+        require(plain.copy(0, 0, lane, 42) == combined.copy(0, 0, lane, 42),
+                "Cyrillic text cannot overlap the emoji region");
+        require(combined.copy(lane, 0, 240 - lane, 42) != plain.copy(lane, 0, 240 - lane, 42),
+                "name is painted after the emoji region");
+        QImage empty(plain.size(), plain.format());
+        empty.fill(Qt::black);
+        require(plain.copy(0, 0, lane, 42) != empty.copy(0, 0, lane, 42), "emoji remains visible");
+    }
+    require(IrisProfileText::leadingEmojiEnd(QStringLiteral("Финляндия")) == 0, "ordinary names are unchanged");
     return EXIT_SUCCESS;
 }

@@ -1,3 +1,4 @@
+#include "include/ui/widget/IrisThemeChoices.hpp"
 #include "include/ui/setting/dialog_basic_settings.h"
 
 #include "include/ui/widget/json/JsonEditorDialog.h"
@@ -341,11 +342,7 @@ DialogBasicSettings::DialogBasicSettings(QWidget *parent)
     const int logFontSize = snapshot_.log_font_size;
     ui->log_font_size->setCurrentText(Int2String(logFontSize > 0 ? logFontSize : qApp->font().pointSize()));
     CACHE.shownLogFontSize = ui->log_font_size->currentText().toInt();
-    ui->theme->clear();
-    ui->theme->addItem(QStringLiteral("Linear"), "IrisLinear");
-    ui->theme->addItem(tr("Light"), "IrisLight");
-    ui->theme->addItem(tr("Dark"), "IrisDark");
-    ui->theme->addItem(QStringLiteral("AMOLED"), "IrisAmoled");
+    IrisThemeChoices::populate(ui->theme);
     ui->enable_custom_icon->setChecked(snapshot_.use_custom_icons);
     ui->follow_status_in_taskbar->setChecked(snapshot_.follow_status_in_taskbar);
     ui->follow_status_in_taskbar->setEnabled(ui->enable_custom_icon->isChecked());

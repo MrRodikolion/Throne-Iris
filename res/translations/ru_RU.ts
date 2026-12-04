@@ -8252,6 +8252,62 @@ Close without saving?</source>
 </context>
 <context>
     <name>MainWindow</name>
+    <message>
+        <source>Theme</source>
+        <translation>Тема</translation>
+    </message>
+    <message>
+        <source>Interface scale</source>
+        <translation>Масштаб интерфейса</translation>
+    </message>
+    <message>
+        <source>100% (system default)</source>
+        <translation>100% (системный)</translation>
+    </message>
+    <message>
+        <source>Scales the entire app relative to your system display settings.</source>
+        <translation>Масштаб всего приложения относительно системного.</translation>
+    </message>
+    <message>
+        <source>Saved. Quit Iris completely and reopen it to apply the new scale.</source>
+        <translation>Масштаб сохранён. Полностью закройте Iris и откройте снова, чтобы применить его.</translation>
+    </message>
+    <message>
+        <source>Could not save the interface scale.</source>
+        <translation>Не удалось сохранить масштаб интерфейса.</translation>
+    </message>
+    <message>
+        <source>Check a site's route…</source>
+        <translation>Проверить маршрут сайта…</translation>
+    </message>
+    <message>
+        <source>Look up the matching rule. This does not measure latency or open the site.</source>
+        <translation>Показывает, какое правило подходит домену. Не измеряет задержку и не открывает сайт.</translation>
+    </message>
+    <message>
+        <source>Add subscription link</source>
+        <translation>Добавить ссылку подписки</translation>
+    </message>
+    <message>
+        <source>Paste the subscription URL supplied by your provider.</source>
+        <translation>Вставьте ссылку подписки, полученную от провайдера.</translation>
+    </message>
+    <message>
+        <source>Expand traffic graph</source>
+        <translation>Развернуть график</translation>
+    </message>
+    <message>
+        <source>Show the traffic graph full screen. Press Esc to return.</source>
+        <translation>Открыть график на весь экран. Esc, чтобы вернуться.</translation>
+    </message>
+    <message>
+        <source>A flat line can mean no traffic, even while connected.</source>
+        <translation>При активном подключении линия тоже может быть у нуля, если нет трафика.</translation>
+    </message>
+    <message>
+        <source>Drag to resize the graph and connections.</source>
+        <translation>Потяните, чтобы изменить высоту графика и списка подключений.</translation>
+    </message>
     <message><source>★ Add to favorites</source><translation>★ В избранное</translation></message>
     <message><source>★ Remove from favorites</source><translation>★ Убрать из избранного</translation></message>
     <message><source>Could not save favorites.</source><translation>Не удалось сохранить избранное.</translation></message>
@@ -10333,6 +10389,14 @@ Error: %2</source>
         <source>%1 (already added)</source>
         <translation>%1 (уже добавлено)</translation>
     </message>
+    <message><source>Add from clipboard</source><translation>Добавить из буфера</translation></message>
+    <message><source>Add an HTTP(S) subscription link without opening a form.</source><translation>Добавить ссылку на подписку HTTP(S) без открытия формы.</translation></message>
+    <message><source>Copy one HTTP(S) subscription link first.</source><translation>Сначала скопируйте одну ссылку на подписку HTTP(S).</translation></message>
+    <message><source>This subscription is already added.</source><translation>Эта подписка уже добавлена.</translation></message>
+    <message><source>Could not save the subscription.</source><translation>Не удалось сохранить подписку.</translation></message>
+    <message><source>Subscription added. Updating profiles…</source><translation>Подписка добавлена. Профили обновляются…</translation></message>
+    <message><source>Subscription profiles updated.</source><translation>Профили подписки обновлены.</translation></message>
+    <message><source>Subscription saved, but the download failed. Try updating it again.</source><translation>Подписка сохранена, но скачивание не удалось. Попробуйте обновить её ещё раз.</translation></message>
 </context>
 <context>
     <name>OtpItem</name>
@@ -16436,6 +16500,22 @@ Remove that endpoint from this routing profile as well?</source>
 </context>
 <context>
     <name>DialogRuleTester</name>
+    <message>
+        <source>Example domain</source>
+        <translation>Пример домена</translation>
+    </message>
+    <message>
+        <source>Choose a service…</source>
+        <translation>Выберите сервис…</translation>
+    </message>
+    <message>
+        <source>Sber</source>
+        <translation>Сбер</translation>
+    </message>
+    <message>
+        <source>Yandex</source>
+        <translation>Яндекс</translation>
+    </message>
     <message numerus="yes">
         <source>%n endpoint rule(s) were skipped: they need a running profile.</source>
         <translation>
@@ -17891,6 +17971,34 @@ Remove that endpoint from this routing profile as well?</source>
 
 <context>
     <name>IrisServerRoutesPage</name>
+    <message>
+        <source>Choose a server…</source>
+        <translation>Выберите сервер…</translation>
+    </message>
+    <message>
+        <source>Review these selectors and choose a server. The first matching rule wins. Codex uses some of the same domains as ChatGPT; put its application rule above ChatGPT to use different servers.</source>
+        <translation>Проверьте приложения и домены, затем выберите сервер. Срабатывает первое подходящее правило. Чтобы разделить Codex и ChatGPT, поставьте правило приложения Codex выше правила ChatGPT: у них есть общие домены.</translation>
+    </message>
+    <message>
+        <source>Place this rule first</source>
+        <translation>Поставить это правило первым</translation>
+    </message>
+    <message>
+        <source>Add a compatible fixed server profile before saving this rule.</source>
+        <translation>Сначала добавьте профиль с фиксированным сервером, который можно использовать для маршрутизации.</translation>
+    </message>
+    <message>
+        <source>These selectors already have a rule. Edit the existing rule instead.</source>
+        <translation>Для этих приложений и доменов уже есть правило. Отредактируйте его.</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation>Шаблоны</translation>
+    </message>
+    <message>
+        <source>App presets</source>
+        <translation>Шаблоны приложений</translation>
+    </message>
     <message>
         <source>Server routes</source>
         <translation>Маршруты</translation>

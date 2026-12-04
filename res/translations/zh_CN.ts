@@ -8155,6 +8155,62 @@ Close without saving?</source>
 <context>
     <name>MainWindow</name>
     <message>
+        <source>Theme</source>
+        <translation>主题</translation>
+    </message>
+    <message>
+        <source>Interface scale</source>
+        <translation>界面缩放</translation>
+    </message>
+    <message>
+        <source>100% (system default)</source>
+        <translation>100%（系统默认）</translation>
+    </message>
+    <message>
+        <source>Scales the entire app relative to your system display settings.</source>
+        <translation>以系统显示设置为基准缩放整个应用。</translation>
+    </message>
+    <message>
+        <source>Saved. Quit Iris completely and reopen it to apply the new scale.</source>
+        <translation>缩放设置已保存。完全退出并重新打开 Iris 后生效。</translation>
+    </message>
+    <message>
+        <source>Could not save the interface scale.</source>
+        <translation>无法保存界面缩放设置。</translation>
+    </message>
+    <message>
+        <source>Check a site's route…</source>
+        <translation>查看网站路由…</translation>
+    </message>
+    <message>
+        <source>Look up the matching rule. This does not measure latency or open the site.</source>
+        <translation>查看域名匹配的规则。不会测量延迟或打开网站。</translation>
+    </message>
+    <message>
+        <source>Add subscription link</source>
+        <translation>添加订阅链接</translation>
+    </message>
+    <message>
+        <source>Paste the subscription URL supplied by your provider.</source>
+        <translation>粘贴服务提供商给出的订阅链接。</translation>
+    </message>
+    <message>
+        <source>Expand traffic graph</source>
+        <translation>展开流量图</translation>
+    </message>
+    <message>
+        <source>Show the traffic graph full screen. Press Esc to return.</source>
+        <translation>全屏显示流量图。按 Esc 返回。</translation>
+    </message>
+    <message>
+        <source>A flat line can mean no traffic, even while connected.</source>
+        <translation>即使已连接，没有流量时曲线也可能接近零。</translation>
+    </message>
+    <message>
+        <source>Drag to resize the graph and connections.</source>
+        <translation>拖动以调整流量图和连接列表的高度。</translation>
+    </message>
+    <message>
         <source>Changing the order will prevent you from restoring the order before sorting. Are you sure you want to change the order?</source>
         <translation>更改顺序后，将无法恢复到排序前的顺序。确定更改顺序？</translation>
     </message>
@@ -9850,6 +9906,14 @@ Error: %2</source>
             <numerusform>%n 个配置档因网络不可用而未能测试，已保留之前的结果。</numerusform>
         </translation>
     </message>
+    <message><source>Add from clipboard</source><translation>从剪贴板添加</translation></message>
+    <message><source>Add an HTTP(S) subscription link without opening a form.</source><translation>直接添加 HTTP(S) 订阅链接，不打开表单。</translation></message>
+    <message><source>Copy one HTTP(S) subscription link first.</source><translation>请先复制一个 HTTP(S) 订阅链接。</translation></message>
+    <message><source>This subscription is already added.</source><translation>此订阅已添加。</translation></message>
+    <message><source>Could not save the subscription.</source><translation>无法保存订阅。</translation></message>
+    <message><source>Subscription added. Updating profiles…</source><translation>订阅已添加，正在更新配置…</translation></message>
+    <message><source>Subscription profiles updated.</source><translation>订阅配置已更新。</translation></message>
+    <message><source>Subscription saved, but the download failed. Try updating it again.</source><translation>订阅已保存，但下载失败。请重新更新。</translation></message>
 </context>
 <context>
     <name>MuxSettingsWidget</name>
@@ -15729,6 +15793,22 @@ Remove that endpoint from this routing profile as well?</source>
 </context>
 <context>
     <name>DialogRuleTester</name>
+    <message>
+        <source>Example domain</source>
+        <translation>示例域名</translation>
+    </message>
+    <message>
+        <source>Choose a service…</source>
+        <translation>选择服务…</translation>
+    </message>
+    <message>
+        <source>Sber</source>
+        <translation>Sber</translation>
+    </message>
+    <message>
+        <source>Yandex</source>
+        <translation>Yandex</translation>
+    </message>
     <message numerus="yes">
         <source>%n endpoint rule(s) were skipped: they need a running profile.</source>
         <translation>
@@ -17085,6 +17165,37 @@ Remove that endpoint from this routing profile as well?</source>
     <message>
         <source>unsupported protocol version</source>
         <translation>不支持的协议版本</translation>
+    </message>
+</context>
+<context>
+    <name>IrisServerRoutesPage</name>
+    <message>
+        <source>Choose a server…</source>
+        <translation>选择服务器…</translation>
+    </message>
+    <message>
+        <source>Review these selectors and choose a server. The first matching rule wins. Codex uses some of the same domains as ChatGPT; put its application rule above ChatGPT to use different servers.</source>
+        <translation>请检查应用和域名，然后选择服务器。首个匹配的规则生效。Codex 与 ChatGPT 共享部分域名；如要分配不同服务器，请将 Codex 应用规则置于 ChatGPT 规则之上。</translation>
+    </message>
+    <message>
+        <source>Place this rule first</source>
+        <translation>将此规则置顶</translation>
+    </message>
+    <message>
+        <source>Add a compatible fixed server profile before saving this rule.</source>
+        <translation>请先添加兼容的固定服务器配置，再保存此规则。</translation>
+    </message>
+    <message>
+        <source>These selectors already have a rule. Edit the existing rule instead.</source>
+        <translation>这些匹配条件已存在。请编辑原规则。</translation>
+    </message>
+    <message>
+        <source>Presets</source>
+        <translation>预设</translation>
+    </message>
+    <message>
+        <source>App presets</source>
+        <translation>应用预设</translation>
     </message>
 </context>
 </TS>

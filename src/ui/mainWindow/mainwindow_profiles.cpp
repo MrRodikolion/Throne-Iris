@@ -1,3 +1,7 @@
+#include "include/ui/widget/IrisSubscriptionClipboard.hpp"
+#include "include/engine/services/GroupService.h"
+#include "include/engine/EngineEvents.h"
+#include <QStatusBar>
 #include <QListView>
 #include "include/ui/mainwindow.h"
 
@@ -80,6 +84,48 @@ void MainWindow::on_menu_add_from_input_triggered() {
 void MainWindow::on_menu_add_from_clipboard_triggered() {
     auto clipboard = QApplication::clipboard()->text();
     import_or_handle_deeplink(clipboard);
+}
+
+void MainWindow::pasteIrisSubscription(bool fallbackToProfiles) {
+    const auto text = QApplication::clipboard()->text();
+    const auto parsed = IrisSubscriptionClipboard::parse(text);
+    if (!parsed) {
+        const auto trimmed = text.trimmed();
+        const bool hasHttpUrl = trimmed.contains("http://", Qt::CaseInsensitive) ||
+                                trimmed.contains("https://", Qt::CaseInsensitive);
+        if (fallbackToProfiles && !trimmed.isEmpty() && (!hasHttpUrl || trimmed.startsWith("throne://"))) {
+            import_or_handle_deeplink(text);
+        } else {
+            statusBar()->showMessage(tr("Copy one HTTP(S) subscription link first."), 5000);
+        }
+        return;
+    }
+    auto *groups = Configs::dataManager->groupsRepo.get();
+    const auto normalized = IrisSubscriptionClipboard::key(QUrl(parsed->url));
+    for (int id : groups->GetAllGroupIds()) {
+        const auto group = groups->GetGroup(id);
+        if (group && !group->url.isEmpty() && IrisSubscriptionClipboard::key(QUrl(group->url)) == normalized) {
+            statusBar()->showMessage(tr("This subscription is already added."), 5000);
+            return;
+        }
+    }
+    auto group = Configs::GroupsRepo::NewGroup();
+    group->name = parsed->name;
+    group->url = parsed->url;
+    if (Engine::GroupService::Add(group)) {
+        statusBar()->showMessage(tr("Could not save the subscription."), 5000);
+        return;
+    }
+    statusBar()->showMessage(tr("Subscription added. Updating profiles…"), 5000);
+    Engine::EngineEvents::SubscriptionNewGroup(group->id);
+    Subscription::updater()->RefreshWithOutcome(group->id, Subscription::GroupUpdater::Surface::Log,
+        [window = QPointer<MainWindow>(this)](const Subscription::UpdateOutcome &result) {
+            QMetaObject::invokeMethod(qApp, [window, ok = result.ok()] {
+                if (window) window->statusBar()->showMessage(ok
+                    ? tr("Subscription profiles updated.")
+                    : tr("Subscription saved, but the download failed. Try updating it again."), 6000);
+            }, Qt::QueuedConnection);
+        });
 }
 
 void MainWindow::on_menu_clone_triggered() {
