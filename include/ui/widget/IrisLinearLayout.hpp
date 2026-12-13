@@ -68,25 +68,6 @@ inline QWidget *attach(QWidget *page, QWidget *connection, QWidget *latency,
     columns->setSizes({660, 440});
     outer->addWidget(columns, 1);
 
-    // Descendant-only rules keep Settings, tray and other pages on the stock theme.
-    // Palette roles respect the app's existing shortcuts, focus and selected-state colors.
-    workspace->setStyleSheet(QStringLiteral(R"qss(
-        QFrame#irisLinearWorkspace { border: 1px solid palette(mid); border-radius: 6px; }
-        QFrame#irisLinearMasthead { background: palette(button); border: 0; border-bottom: 1px solid palette(mid); }
-        QFrame#irisLinearMark { background: palette(link); border-radius: 2px; }
-        QLabel#irisLinearTitle { background: transparent; font-size: 15px; font-weight: 700; }
-        QLabel#irisLinearWordmark { background: transparent; font-size: 10px; font-weight: 650; color: palette(placeholder-text); }
-        QFrame#irisLinearRail, QFrame#irisLinearProfiles { border: 0; }
-        QSplitter#irisLinearColumns::handle { background: palette(mid); }
-        QFrame#irisLinearRail QFrame#irisDashboard { background: palette(button); border: 1px solid palette(mid); border-radius: 5px; }
-        QFrame#irisLinearRail QLabel#irisConnectionProfile { font-size: 17px; font-weight: 650; }
-        QFrame#irisLinearRail QFrame#irisLatencyPanel { border-radius: 0px; }
-        QFrame#irisLinearRail QFrame#irisServiceRow { border-bottom: 1px solid palette(mid); }
-        QFrame#irisLinearRail QFrame[irisMonitorTile="true"] { border-radius: 4px; }
-        QFrame#irisLinearProfiles QFrame#irisProfileBody { border: 0; border-radius: 0px; }
-        QFrame#irisLinearProfiles QLabel#irisProfilesTitle { font-size: 17px; font-weight: 700; }
-        QFrame#irisLinearProfiles QToolButton#irisTableAction { border-radius: 4px; padding: 4px 7px; }
-    )qss"));
     return workspace;
 }
 

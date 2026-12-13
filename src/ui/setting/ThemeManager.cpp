@@ -187,6 +187,16 @@ static const QMap<QString, ThemeColors> &customThemes() {
             .placeholder = "#B6AFC5", .disabledText = "#B6AFC5", .runningRow = "#1C142B",
         };
 
+        // Better Design Brutalism tokens converted from OKLCH to sRGB for Qt.
+        m["irisbrutalism"] = {
+            .window = "#F2F0E7", .windowText = "#030509",
+            .base = "#FEFDFC", .alternateBase = "#F2F0E7", .text = "#030509",
+            .button = "#DFDED8", .buttonText = "#030509", .brightText = "#030509",
+            .highlight = "#FED917", .highlightedText = "#030509", .link = "#1857B0",
+            .tooltipBase = "#FEFDFC", .tooltipText = "#030509",
+            .placeholder = "#373E47", .disabledText = "#646A72", .runningRow = "#FFF0A0",
+        };
+
         m["irislinear"] = {
             .window = "#010102", .windowText = "#F2F3F7",
             .base = "#121315", .alternateBase = "#010102", .text = "#F2F3F7",
@@ -353,6 +363,70 @@ static QString macPaneStyleSheet(const ThemeTokens &t) {
     ).arg(paneBorder(t).name(QColor::HexRgb));
 }
 
+static QString irisWorkspaceStyleSheet() {
+    return QStringLiteral(R"qss(
+        QFrame#irisLinearWorkspace { border: 1px solid palette(mid); border-radius: 6px; }
+        QFrame#irisLinearMasthead { background: palette(button); border: 0; border-bottom: 1px solid palette(mid); }
+        QFrame#irisLinearMark { background: palette(link); border-radius: 2px; }
+        QLabel#irisLinearTitle { background: transparent; font-size: 15px; font-weight: 700; }
+        QLabel#irisLinearWordmark { background: transparent; font-size: 10px; font-weight: 650; color: palette(placeholder-text); }
+        QFrame#irisLinearRail, QFrame#irisLinearProfiles { border: 0; }
+        QSplitter#irisLinearColumns::handle { background: palette(mid); }
+        QFrame#irisLinearRail QFrame#irisDashboard { background: palette(button); border: 1px solid palette(mid); border-radius: 5px; }
+        QFrame#irisLinearRail QLabel#irisConnectionProfile { font-size: 17px; font-weight: 650; }
+        QFrame#irisLinearRail QFrame#irisLatencyPanel { border-radius: 0px; }
+        QFrame#irisLinearRail QFrame#irisServiceRow { border-bottom: 1px solid palette(mid); }
+        QFrame#irisLinearRail QFrame[irisMonitorTile="true"] { border-radius: 4px; }
+        QFrame#irisLinearProfiles QFrame#irisProfileBody { border: 0; border-radius: 0px; }
+        QFrame#irisLinearProfiles QLabel#irisProfilesTitle { font-size: 17px; font-weight: 700; }
+        QFrame#irisLinearProfiles QToolButton#irisTableAction { border-radius: 4px; padding: 4px 7px; }
+    )qss");
+}
+
+static QString brutalismStyleSheet(const ThemeColors &colors) {
+    return QStringLiteral(R"qss(
+        QFrame#irisLinearWorkspace, QFrame#irisSettingsCard, QFrame#irisAdvancedActions,
+        QFrame[irisMonitorTile="true"], QFrame#irisLinearRail QFrame#irisDashboard {
+            background: %2; border: 2px solid %1; border-radius: 2px;
+        }
+        QFrame#irisLinearMasthead { background: %3; border-bottom: 2px solid %1; }
+        QFrame#irisLinearMark, QSplitter#irisLinearColumns::handle { background: %1; }
+        QLabel#irisLinearWordmark { color: %1; }
+        QLabel#irisLinearTitle, QFrame#irisLinearProfiles QLabel#irisProfilesTitle {
+            font-size: 19px; font-weight: 700;
+        }
+        QLabel#irisLinearWordmark, QLabel#irisLatencyValue {
+            font-family: "IBM Plex Mono", "Consolas", monospace;
+        }
+        QTableView#profilesTableView, QListWidget#irisInstalledApps {
+            border: 1px solid %1; border-radius: 2px;
+        }
+        QHeaderView::section { border-bottom: 2px solid %1; font-weight: 700; }
+        QFrame#irisLinearRail QFrame#irisServiceRow { border-bottom-color: %1; }
+        QPushButton, QLineEdit, QComboBox { border: 1px solid %1; border-radius: 2px; }
+        QToolButton[irisNav="true"], QFrame#irisLinearProfiles QToolButton#irisTableAction,
+        QToolButton#irisAddSource { border-radius: 2px; border-color: %1; }
+        QPushButton[irisPrimary="true"]:enabled {
+            background: %3; border: 2px solid %1; border-right-width: 4px; border-bottom-width: 4px;
+        }
+        QPushButton[irisPrimary="true"]:hover:enabled { background: #FFE775; }
+        QPushButton[irisPrimary="true"]:pressed:enabled { background: #E4BE00; }
+        QPushButton:focus, QLineEdit:focus, QComboBox:focus,
+        QPushButton[irisPrimary="true"]:focus:enabled, QToolButton[irisNav="true"]:focus,
+        QFrame#irisLinearProfiles QToolButton#irisTableAction:focus, QToolButton#irisAddSource:focus {
+            border-color: %4;
+        }
+        QPushButton:disabled, QPushButton[irisPrimary="true"]:disabled {
+            color: %5; background: palette(button); border-color: %5;
+        }
+        QTabBar::tab { border: 1px solid %1; border-radius: 2px; }
+        QTabBar::tab:hover:!selected { background: palette(button); }
+        QTabBar::tab:selected { background: %3; border-bottom: 2px solid %1; }
+        QTabBar::tab:focus { border-color: %4; }
+    )qss").arg(colors.text.name(), colors.base.name(), colors.highlight.name(),
+               colors.link.name(), colors.disabledText.name());
+}
+
 #ifdef Q_OS_MACOS
 // Rewrites only values equal to QMacStyle's form defaults: centred form, right-aligned labels, fields at size hint.
 class UniformFormLayouts : public QObject {
@@ -413,6 +487,7 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
     const auto lowerTheme = theme.toLower();
     const auto &themes = customThemes();
     const bool linear = lowerTheme == "irislinear";
+    const bool brutalism = lowerTheme == "irisbrutalism";
     const bool leavingCustom = themes.contains(current_theme.toLower());
     const bool enteringCustom = themes.contains(lowerTheme);
     const auto colors = themes.value(lowerTheme);
@@ -429,7 +504,7 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
         requestColorScheme(colors.windowText.lightness() > colors.window.lightness() ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
 #endif
         if (lowerTheme.startsWith("iris")) {
-            const bool light = lowerTheme == "irislight";
+            const bool light = lowerTheme == "irislight" || brutalism;
             const bool amoled = lowerTheme == "irisamoled";
             const auto border = linear ? "#3B3D44" : light ? "#DED9E7" : amoled ? "#302938" : "#3D3648";
             const auto surface = linear ? "#121315" : light ? "#FFFFFF" : amoled ? "#0C0A10" : "#201D27";
@@ -542,7 +617,9 @@ void ThemeManager::ApplyTheme(const QString &theme, bool force) {
         );
         tokens.chartSeries[0] = separate(colors.link, colors.window, 3.0);
     }
-    QString sheet = themeSheet + overlayStyleSheet(tokens);
+    QString sheet = themeSheet + irisWorkspaceStyleSheet();
+    if (brutalism) sheet += brutalismStyleSheet(colors);
+    sheet += overlayStyleSheet(tokens);
     if (windows11Tabs) sheet += windows11TabStyleSheet(qApp->palette(), tokens);
     if (macosPane) sheet += macPaneStyleSheet(tokens);
     qApp->setStyleSheet(sheet);

@@ -123,7 +123,7 @@ MainWindow *UI_InitMainWindow() {
 
 static bool themeUsesDarkLog(const QString &theme) {
     const auto lower = theme.toLower();
-    if (lower == "irislight" || lower.contains("vista") || lower.contains("flatgray") || lower.contains("lightblue") || lower.contains("softpink")) {
+    if (lower == "irislight" || lower == "irisbrutalism" || lower.contains("vista") || lower.contains("flatgray") || lower.contains("lightblue") || lower.contains("softpink")) {
         return false;
     }
     if (lower == "irislinear" || lower == "irisdark" || lower == "irisamoled" || lower.contains("qdarkstyle") || lower.contains("blacksoft")) {
@@ -232,8 +232,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     UrlScheme_RegisterIfNeeded();
 
     auto &theme = Configs::dataManager->settingsRepo->theme;
-    if (theme != "IrisLight" && theme != "IrisDark" && theme != "IrisAmoled" && theme != "IrisLinear") {
-        theme = "IrisLinear";
+    if (theme != "IrisLight" && theme != "IrisDark" && theme != "IrisAmoled" &&
+        theme != "IrisLinear" && theme != "IrisBrutalism") {
+        theme = "IrisBrutalism";
     }
     themeManager()->ApplyTheme(Configs::dataManager->settingsRepo->theme);
     ui->setupUi(this);
